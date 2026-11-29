@@ -10,6 +10,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from homeassistant.components.climate import ClimateEntity
+from homeassistant.components.device_tracker import TrackerEntity
 from homeassistant.components.event import (
     DoorbellEventType, EventDeviceClass)
 from homeassistant.components.humidifier.const import (
@@ -24,6 +25,7 @@ from custom_components.xiaomi_home import (
     water_heater)
 from custom_components.xiaomi_home.miot.const import DOMAIN
 from custom_components.xiaomi_home.button import Button
+from custom_components.xiaomi_home.device_tracker import DeviceTracker
 from custom_components.xiaomi_home.event import Event
 from custom_components.xiaomi_home.humidifier import Humidifier
 from custom_components.xiaomi_home.light import Light
@@ -189,6 +191,18 @@ def test_temperature_uses_the_native_api() -> None:
     # Core itself must provide the native API, the minimum is 2026.11
     assert hasattr(ClimateEntity, "native_current_temperature")
     assert hasattr(WaterHeaterEntity, "native_current_temperature")
+
+
+def test_device_tracker_overrides_no_deprecated_property() -> None:
+    """Overriding location_name or battery_level logs a warning and stops
+    working in 2027.7 (reported upstream in XiaoMi/ha_xiaomi_home#1877).
+    Core checks the class's own __dict__ when the class is created; a
+    location is an attribute here instead."""
+    for cls in DeviceTracker.__mro__[:DeviceTracker.__mro__.index(
+            TrackerEntity)]:
+        for name in ("location_name", "_attr_location_name",
+                     "battery_level", "_attr_battery_level"):
+            assert name not in cls.__dict__, (cls, name)
 
 
 @pytest.mark.asyncio
