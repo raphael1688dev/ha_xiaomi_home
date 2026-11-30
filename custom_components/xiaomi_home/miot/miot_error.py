@@ -3,7 +3,7 @@
 MIoT error code and exception.
 """
 from enum import Enum
-from typing import Any
+from typing import Any, Optional
 
 
 class MIoTErrorCode(Enum):
@@ -60,7 +60,15 @@ class MIoTOauthError(MIoTError):
 
 
 class MIoTHttpError(MIoTError):
-    ...
+    """MIoT HTTP error, with the HTTP status when the server answered."""
+    status_code: Optional[int]
+
+    def __init__(
+        self, message: Any, code: MIoTErrorCode = MIoTErrorCode.CODE_UNKNOWN,
+        status_code: Optional[int] = None
+    ) -> None:
+        super().__init__(message, code)
+        self.status_code = status_code
 
 
 class MIoTMipsError(MIoTError):

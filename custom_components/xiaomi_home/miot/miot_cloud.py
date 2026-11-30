@@ -268,9 +268,14 @@ class MIoTHttpClient:
                 'mihome api get failed, unauthorized(401)',
                 MIoTErrorCode.CODE_HTTP_INVALID_ACCESS_TOKEN)
         if http_res.status != 200:
+            # The request body is left out: it can hold every device ID of
+            # the account, and the error reaches warnings and errors
+            _LOGGER.debug(
+                'mihome api post failed, %s, %s, %s', http_res.status,
+                url_path, redact_secrets(data))
             raise MIoTHttpError(
-                f'mihome api post failed, {http_res.status}, '
-                f'{url_path}, {data}')
+                f'mihome api post failed, {http_res.status}, {url_path}',
+                status_code=http_res.status)
 
         res_str = await http_res.text()
         try:

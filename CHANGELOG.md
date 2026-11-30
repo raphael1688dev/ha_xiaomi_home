@@ -1,4 +1,9 @@
 # CHANGELOG
+## Unreleased
+### Fixed
+- When the Xiaomi cloud answers an API request with an HTTP error, the warning or error in the log no longer contains the whole request. For a property refresh that was every queried device ID, often dozens of them. The log keeps the status and the API path; the request is logged at debug level.
+- A cloud refresh failure is reported as a cloud server error (5xx) only when the cloud answered with a 5xx status. Before, any error whose message contained 500 to 504, for example inside a device ID, was reported that way.
+
 ## v0.5.25 (Mod)
 ### Fixed
 - A lost MQTT connection is no longer logged as an ERROR by `paho.mqtt.client` ("failed to receive on socket"). A central hub gateway that kept rejecting the TLS handshake logged one on every retry, about once a minute; an ordinary gateway restart logged one too. The connection is retried as before, the error is logged at debug level, and the warning about a lasting outage now gives it as the reason. Other messages from paho still reach `paho.mqtt.client`.

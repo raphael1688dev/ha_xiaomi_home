@@ -107,10 +107,8 @@ class MIoTCloudManager:
                     'token is likely invalid or expired. Please '
                     're-authenticate.'
                 )
-            elif (err_code in (500, 502, 503, 504)
-                  or getattr(err, 'status_code', None) in (500, 502, 503, 504)
-                  or any(code in err_str
-                         for code in ('500', '502', '503', '504'))):
+            elif 500 <= (getattr(err, 'status_code', None) or 0) < 600:
+                # Judged by the status, not by digits in the message
                 _LOGGER.warning(
                     'refresh props failed, cloud: server error (5xx). Xiaomi '
                     'cloud might be temporarily down or unstable. Details: %s',
