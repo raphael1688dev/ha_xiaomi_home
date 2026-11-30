@@ -176,7 +176,10 @@ Report problems in the [issue tracker](https://github.com/raphael1688dev/ha_xiao
 
 The most recent releases are listed below. Older versions are in the [CHANGELOG](./CHANGELOG.md) and on the [Releases](https://github.com/raphael1688dev/ha_xiaomi_home/releases) page.
 
-### Version 20261126r58 (v0.5.25 Mod) — Latest
+### Version 20261130r59 (v0.5.26 Mod) — Latest
+- **Shorter Cloud Errors**: When the Xiaomi cloud answers with an HTTP error, the log no longer lists the whole request, which for a property refresh held every queried device ID. Only a real 5xx answer is reported as a cloud server error.
+
+### Version 20261126r58 (v0.5.25 Mod)
 - **Quieter Connection Losses**: A lost MQTT connection, for example a central hub gateway that restarts or keeps rejecting the TLS handshake, is no longer logged as an ERROR by `paho.mqtt.client` on every retry. The warning about a lasting outage gives the reason instead, and for a "certificate expired" alert it suggests checking the clocks.
 
 ### Version 20261124r57 (v0.5.24 Mod)
