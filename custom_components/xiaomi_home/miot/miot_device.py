@@ -3,6 +3,7 @@
 import asyncio
 import copy
 from abc import abstractmethod
+from collections import Counter
 from typing import Any, Callable, Optional
 from functools import cached_property
 import logging
@@ -279,6 +280,40 @@ MIOT_ICON_MAP = {
     'rpm': 'mdi:fan-clock'
 }
 # =========================================================
+
+
+def build_event_arguments_map(
+    arguments: list[MIoTSpecProperty]
+) -> dict[int, str]:
+    """Map each event argument's piid to a unique attribute name.
+
+    Arguments keep their translated description. Only when several share one,
+    for example the "NA" placeholder of untranslated specs, do those fall back
+    to their spec name, and to the name with the piid if that is taken too.
+    Before, they overwrote each other and only the last one was kept.
+    """
+    labels = {
+        prop.iid: prop.description_trans or prop.name or f'piid_{prop.iid}'
+        for prop in arguments}
+    counts = Counter(labels.values())
+    if len(counts) == len(labels):
+        return labels
+    used = {label for label, count in counts.items() if count == 1}
+    fallbacks = {
+        prop.iid: prop.name or labels[prop.iid]
+        for prop in arguments if counts[labels[prop.iid]] > 1}
+    fallback_counts = Counter(fallbacks.values())
+    for prop in arguments:
+        if prop.iid not in fallbacks:
+            continue
+        key = fallbacks[prop.iid]
+        if fallback_counts[key] > 1 or key in used:
+            key = f'{key}_{prop.iid}'
+            while key in used:
+                key = f'{key}_{prop.iid}'
+        used.add(key)
+        labels[prop.iid] = key
+    return labels
 
 
 class MIoTEntityData:
@@ -1343,12 +1378,11 @@ class MIoTServiceEntity(Entity):
                 or event.service.iid != params['siid']
             ):
                 continue
-            trans_arg = {}
-            for item in params['arguments']:
-                for prop in event.argument:
-                    if prop.iid == item['piid']:
-                        trans_arg[prop.description_trans] = item['value']
-                        break
+            arg_names = build_event_arguments_map(event.argument)
+            trans_arg = {
+                arg_names[item['piid']]: item['value']
+                for item in params['arguments']
+                if item.get('piid') in arg_names and 'value' in item}
             self._event_occurred_handler(event, trans_arg)
             break
 
@@ -1640,9 +1674,7 @@ class MIoTEventEntity(Entity):
         self.entity_id = miot_device.gen_entity_id(
             spec.platform, self._attr_name)
 
-        self._arguments_map = {}
-        for prop in spec.argument:
-            self._arguments_map[prop.iid] = prop.description_trans
+        self._arguments_map = build_event_arguments_map(spec.argument)
         self._state_sub_id = 0
         self._value_sub_id = 0
 
@@ -1707,7 +1739,7 @@ class MIoTEventEntity(Entity):
                 ):
                     # Dirty fix for cloud multi-arguments
                     trans_arg = {
-                        prop.description_trans: item['value'][index]
+                        self._arguments_map[prop.iid]: item['value'][index]
                         for index, prop in enumerate(self.spec.argument)
                     }
                     break
