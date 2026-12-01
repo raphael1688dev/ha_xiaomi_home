@@ -176,7 +176,10 @@ Report problems in the [issue tracker](https://github.com/raphael1688dev/ha_xiao
 
 The most recent releases are listed below. Older versions are in the [CHANGELOG](./CHANGELOG.md) and on the [Releases](https://github.com/raphael1688dev/ha_xiaomi_home/releases) page.
 
-### Version 20261130r59 (v0.5.26 Mod) — Latest
+### Version 20261201r60 (v0.5.27 Mod) — Latest
+- **Complete Event Arguments**: Event arguments that share a description, such as the "NA" arguments of `xiaomi.lock.d100e`, no longer overwrite each other. A central hub gateway disconnect notification is dismissed when the entry is unloaded. Both from XiaoMi/ha_xiaomi_home#1881 and #1882 by @Alexander683.
+
+### Version 20261130r59 (v0.5.26 Mod)
 - **Shorter Cloud Errors**: When the Xiaomi cloud answers with an HTTP error, the log no longer lists the whole request, which for a property refresh held every queried device ID. Only a real 5xx answer is reported as a cloud server error.
 
 ### Version 20261126r58 (v0.5.25 Mod)
@@ -288,7 +291,7 @@ The most recent releases are listed below. Older versions are in the [CHANGELOG]
 
 ## 🙏 Credits
 
-Thanks to the people whose fixes were reviewed and merged here, many of them first proposed upstream: @theodorx7, @Wuty-zju, @Blueve, @MGrin, @reginaldalfret, @xuilen, @0xSixtos, @gaofeng21cn, @jackjinke, @rz467fzs7d, @lidicn, @mutlutekir and @sheva-di, and to the Xiaomi team for the original integration.
+Thanks to the people whose fixes were reviewed and merged here, many of them first proposed upstream: @theodorx7, @Wuty-zju, @Blueve, @MGrin, @reginaldalfret, @xuilen, @0xSixtos, @gaofeng21cn, @jackjinke, @rz467fzs7d, @lidicn, @mutlutekir, @sheva-di and @Alexander683, and to the Xiaomi team for the original integration.
 
 ## 📄 License & Attribution
 
