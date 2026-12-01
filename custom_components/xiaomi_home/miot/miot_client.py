@@ -440,6 +440,11 @@ class MIoTClient:
                 for timer_item in self._central_disconnect_timers.values():
                     timer_item.cancel()
                 self._central_disconnect_timers.clear()
+                if self._central_disconnect_notified:
+                    # Nothing would dismiss it once the entry is unloaded
+                    self._persistence_notify(
+                        self.__gen_notify_key('central_state_changed'),
+                        None, None)
                 self._central_disconnect_notified.clear()
             self._miot_lan.unsub_lan_state(
                 key=f'{self._uid}-{self._cloud_server}')
