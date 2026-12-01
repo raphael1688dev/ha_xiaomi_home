@@ -1,4 +1,9 @@
 # CHANGELOG
+## Unreleased
+### Fixed
+- Event arguments that share a description no longer overwrite each other. Devices whose cloud spec has no translations, such as `xiaomi.lock.d100e`, describe every argument as "NA", so a lock event kept only its last argument and lost, for example, the operation ID. Arguments with a shared description are now named after their spec name, with the argument's ID added when that is shared too; arguments with a unique description keep their name. Contributed by @Alexander683 (from XiaoMi/ha_xiaomi_home#1881).
+- A central hub gateway disconnect notification that is shown when the entry is unloaded is dismissed. Before, it stayed until Home Assistant restarted. Contributed by @Alexander683 (from XiaoMi/ha_xiaomi_home#1882).
+
 ## v0.5.26 (Mod)
 ### Fixed
 - When the Xiaomi cloud answers an API request with an HTTP error, the warning or error in the log no longer contains the whole request. For a property refresh that was every queried device ID, often dozens of them. The log keeps the status and the API path; the request is logged at debug level.

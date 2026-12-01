@@ -37,6 +37,45 @@ async def test_deinit_after_an_early_init_failure() -> None:
     client._network.unsub_network_status.assert_called_once()
 
 
+@pytest.mark.asyncio
+async def test_unload_dismisses_a_shown_gateway_disconnect() -> None:
+    """A central hub gateway disconnect shown at unload stayed behind: only
+    a reconnect of this client dismisses it (XiaoMi/ha_xiaomi_home#1882)."""
+    with patch.object(MIoTClient, "__init__", lambda self, *a, **k: None):
+        client = MIoTClient()  # pylint: disable=no-value-for-parameter
+    client._uid, client._cloud_server = "u1", "cn"
+    client._network = MagicMock()
+    client._mips_cloud = client._oauth = client._http = None
+    client._ctrl_mode = CtrlMode.AUTO
+    client._mips_service = MagicMock()
+    client._mips_local = {}
+    client._mips_local_state_changed_timers = {}
+    client._mips_local_refresh_retry_counts = {}
+    timer = MagicMock()
+    client._central_disconnect_timers = {"g2": timer}
+    client._central_disconnect_notified = {"g1"}
+    client._miot_lan = MagicMock(init_done=False)
+    client._miot_lan.vote_for_lan_ctrl_async = AsyncMock()
+    client._device_list_cache = {}
+    client._refresh_props_timer = None
+    client._refresh_props_list = {}
+    client._refresh_props_attempts = {}
+    client._refresh_props_cloud_missed = set()
+    client._refresh_cloud_devices_timer = None
+    client._refresh_token_timer = client._refresh_cert_timer = None
+    client._show_devices_changed_notify_timer = None
+    client._persistence_notify = MagicMock()
+    client._MIoTClient__show_client_error_notify = MagicMock()
+    client._background_tasks = set()
+
+    await client.deinit_async()
+
+    timer.cancel.assert_called_once()
+    dismissed = [c.args[0] for c in client._persistence_notify.call_args_list
+                 if c.args[1:] == (None, None)]
+    assert any(key.endswith("central_state_changed") for key in dismissed)
+
+
 def _entry() -> SimpleNamespace:
     return SimpleNamespace(entry_id="entry1", data={
         "uid": "u1", "cloud_server": "cn", "storage_path": "/tmp/xh"})
