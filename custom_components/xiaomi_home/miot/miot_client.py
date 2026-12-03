@@ -576,6 +576,10 @@ class MIoTClient:
 
     def get_device_control_path(self, did: str) -> str:
         if self._ctrl_mode in [CtrlMode.AUTO, CtrlMode.LOCAL]:
+            lan_online = self._device_list_lan.get(did, {}).get(
+                'online', False)
+            if lan_online and self.is_miio_device(did):
+                return 'miIO'
             device_gw = self._device_list_gateway.get(did, None)
             if (
                 device_gw and device_gw.get('online', False)
@@ -584,8 +588,7 @@ class MIoTClient:
                 and self._mips_local.get(device_gw['group_id']) is not None
             ):
                 return 'Gateway'
-            device_lan = self._device_list_lan.get(did, None)
-            if device_lan and device_lan.get('online', False):
+            if lan_online:
                 return 'LAN'
         if self._ctrl_mode in [CtrlMode.AUTO, CtrlMode.CLOUD]:
             device_cloud = self._device_list_cloud.get(did, None)
