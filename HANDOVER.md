@@ -22,7 +22,7 @@ All major entity platforms (`climate.py`, `vacuum.py`, `cover.py`, `water_heater
 - **List Comprehensions**: Deeply nested component loops in entity initialization (`async_setup_entry`) were flattened using Python List Comprehensions for faster boot times.
 
 ### 3. Bulletproof Entity ID Migration
-`_async_migrate_legacy_entity_ids` in `custom_components/xiaomi_home/__init__.py` moves entity IDs in a legacy format to the current `{did_tag}_{model}_{name}` IDs at every start, the `_control_path` / `_ip_address` diagnostic sensors included. Legacy means the upstream format (the unique ID as entity ID, starting with `{brand}_{did_tag}_{model}`) or the slugified unique ID. From r17 through v0.5.28 it renamed every entity whose ID differed from the one built from the current names, which reverted IDs set by the user and renamed entities when a translation or rule changed; since then any ID that is not in a legacy format is kept. The unique ID migration (`xiaomi_home.` prefixes, deleting a duplicate `_2` entity) was removed in r14 (84e4d41) and no longer runs.
+`_async_migrate_legacy_entity_ids` in `custom_components/xiaomi_home/__init__.py` moves entity IDs in a legacy format to the current `{did_tag}_{model}_{name}` IDs at every start, the `_control_path` / `_ip_address` diagnostic sensors included. Legacy means the upstream format (the unique ID as entity ID, starting with `{brand}_{did_tag}_{model}`) or the slugified unique ID. From r17 through v0.5.28 it renamed every entity whose ID differed from the one built from the current names, which reverted IDs set by the user and renamed entities when a translation or rule changed; since v0.5.29 any ID that is not in a legacy format is kept (`_is_legacy_entity_id`). That also makes the spec cache's `has_rules` limit for pre-v0.5.28 caches (see below) more cautious than needed: a re-parse can now only change names, not entity IDs. The unique ID migration (`xiaomi_home.` prefixes, deleting a duplicate `_2` entity) was removed in r14 (84e4d41) and no longer runs.
 
 ## 🚫 STRICT RED LINES (DO NOT CROSS)
 To prevent the codebase from regressing into a buggy, laggy state, observe these strict rules when adding features or fixing bugs:
@@ -36,7 +36,7 @@ To prevent the codebase from regressing into a buggy, laggy state, observe these
 ---
 *Signed, Raphael & Antigravity (May 2026)*
 
-## October 2026 Update (v0.5.1 to v0.5.28)
+## October 2026 Update (v0.5.1 to v0.5.29)
 
 Maintenance of the fork was handed over to Claude Code on 2026-10-16. Decisions and conventions since then:
 
