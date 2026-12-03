@@ -45,23 +45,53 @@ async def async_setup(hass: HomeAssistant, hass_config: dict) -> bool:
     return True
 
 
+def _is_legacy_entity_id(
+        entity_id: str, unique_ids: tuple[str, ...],
+        legacy_prefix: str) -> bool:
+    """Whether entity_id is in a format the integration no longer assigns.
+
+    Only such IDs move to the current {did_tag}_{model}_{name} format. Any
+    other ID that differs from the current one was picked by the user, or
+    was built from a name or translation that changed since; renaming it
+    would break the automations that use it.
+    """
+    object_id = entity_id.split('.', 1)[1]
+    # Upstream Xiaomi Home, and this fork before r17, used the unique ID as
+    # the entity ID: {brand}_{did_tag}_{model}_..., the device unique ID
+    # followed by the entity's own part.
+    if (object_id == legacy_prefix
+            or object_id.startswith(f'{legacy_prefix}_')):
+        return True
+    # The migration before r17 moved entities whose ID had fallen back to
+    # the unique ID.
+    return any(object_id == slugify(uid) for uid in unique_ids)
+
+
 async def _async_migrate_legacy_entity_ids(
         hass: HomeAssistant, entry_id: str,
         miot_devices: list[MIoTDevice]) -> None:
-    """Migrate entity IDs to the stable {did}_{model}_{feature} format."""
+    """Move entity IDs in a legacy format to the {did}_{model}_{feature} one.
+
+    An ID in the current format, or one the user picked, is kept even when
+    it differs from the ID the current names would give.
+    """
     er = entity_registry.async_get(hass)
 
     # Build a map of unique_id -> target entity_id
     expected_ids_map = {}
+    legacy_prefixes = {}
     main_entity_uids = {}
     for device in miot_devices:
-        expected_ids_map.update(device.get_expected_entity_ids())
+        device_ids = device.get_expected_entity_ids()
         # Add custom diagnostic sensors to migration map
         uid_control = f"{entry_id}_{device.did}_control_path"
         uid_ip = f"{entry_id}_{device.did}_ip_address"
         prefix = device.entity_id_prefix
-        expected_ids_map[uid_control] = f"sensor.{prefix}_control_path"
-        expected_ids_map[uid_ip] = f"sensor.{prefix}_ip_address"
+        device_ids[uid_control] = f"sensor.{prefix}_control_path"
+        device_ids[uid_ip] = f"sensor.{prefix}_ip_address"
+        expected_ids_map.update(device_ids)
+        legacy_prefixes.update(dict.fromkeys(
+            device_ids, slugify(device.gen_device_unique_id())))
 
         main_entity_uids[device.gen_device_unique_id()] = prefix
 
@@ -122,19 +152,27 @@ async def _async_migrate_legacy_entity_ids(
                     if domain != entry.domain:
                         new_entity_id = f"{entry.domain}.{object_id}"
 
-        if new_entity_id and new_entity_id != entry.entity_id:
-            try:
-                er.async_update_entity(entry.entity_id,
-                                       new_entity_id=new_entity_id)
-                _LOGGER.info(
-                    'Migrated entity %s to modern stable format %s',
-                    entry.entity_id, new_entity_id
-                )
-            except ValueError as err:
-                _LOGGER.warning(
-                    'Failed to migrate entity %s to %s: %s',
-                    entry.entity_id, new_entity_id, err
-                )
+        if not new_entity_id or new_entity_id == entry.entity_id:
+            continue
+        if not _is_legacy_entity_id(
+                entry.entity_id, (entry.unique_id, match_id),
+                legacy_prefixes[match_id]):
+            _LOGGER.debug(
+                'Keeping entity ID %s, the current names would give %s',
+                entry.entity_id, new_entity_id)
+            continue
+        try:
+            er.async_update_entity(entry.entity_id,
+                                   new_entity_id=new_entity_id)
+            _LOGGER.info(
+                'Migrated entity %s to modern stable format %s',
+                entry.entity_id, new_entity_id
+            )
+        except ValueError as err:
+            _LOGGER.warning(
+                'Failed to migrate entity %s to %s: %s',
+                entry.entity_id, new_entity_id, err
+            )
 
 
 def _async_cleanup_entity_registry(hass: HomeAssistant, entry_id: str) -> None:
