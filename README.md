@@ -176,7 +176,10 @@ Report problems in the [issue tracker](https://github.com/raphael1688dev/ha_xiao
 
 The most recent releases are listed below. Older versions are in the [CHANGELOG](./CHANGELOG.md) and on the [Releases](https://github.com/raphael1688dev/ha_xiaomi_home/releases) page.
 
-### Version 20261203r61 (v0.5.28 Mod) — Latest
+### Version 20261203r62 (v0.5.29 Mod) — Latest
+- **Your Entity IDs Stay**: Entity IDs you set in Home Assistant are no longer renamed back at the next start, and a changed name or translation no longer renames an entity. Only IDs still in the legacy format of the official integration are moved to the current one.
+
+### Version 20261203r61 (v0.5.28 Mod)
 - **Rule Fixes Reach Existing Devices**: A fix to the conversion rules of a device model now applies at the next start, without running **Update entity conversion rules**. After updating, the devices that have such a rule are converted again once; their entity names and IDs can change where a rule fix or a newer Xiaomi translation renames them.
 
 ### Version 20261201r60 (v0.5.27 Mod)

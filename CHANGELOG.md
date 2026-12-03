@@ -1,5 +1,5 @@
 # CHANGELOG
-## Unreleased
+## v0.5.29 (Mod)
 ### Fixed
 - Entity IDs you set in Home Assistant are kept. At every start the integration renamed each of its entities to the ID built from the entity's current name, so an ID changed in the entity settings went back at the next start, and a name change (a newer Xiaomi translation, a conversion rule fix, or **Update entity conversion rules**) renamed the entity and broke the automations, scripts and dashboards that used its ID. Now only IDs in a legacy format are moved to the current one: the format of the official integration and of this fork before r17, such as `sensor.miaomiaoc_cn_123456_t2_temperature_p_2_1`.
   - After updating, no entity is renamed except those still in that legacy format, for example when coming from the official integration. An entity whose name changes keeps its ID; new entities get IDs from their current names as before.
