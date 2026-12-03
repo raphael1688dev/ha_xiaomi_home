@@ -104,7 +104,7 @@ Conversion priority: Device > Service > Property > General rules
 
 **bool_trans.yaml**: Boolean value translation mappings.
 
-The YAML spec files are read once per Home Assistant process (`load_yaml_file` in `miot/common.py` is cached), so after editing them, restart Home Assistant, then update the conversion rules from the integration's CONFIGURE page.
+The YAML spec files are read once per Home Assistant process (`load_yaml_file` in `miot/common.py` is cached), so after editing them, restart Home Assistant. Each parsed spec in `.storage/xiaomi_home/miot_specs/` records a fingerprint of the spec_filter, spec_add, spec_modify and multi_lang.json entries of its URN (`MIoTSpecParser.rules_fingerprint`), and a spec whose entries changed is parsed again on the next start (bool_trans.yaml is not included); updating the conversion rules from the integration's CONFIGURE page parses every spec again.
 
 ### Platform Files (custom_components/xiaomi_home/)
 

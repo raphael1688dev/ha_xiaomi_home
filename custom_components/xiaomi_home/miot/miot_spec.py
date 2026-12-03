@@ -3,6 +3,8 @@
 MIoT-Spec-V2 parser.
 """
 import asyncio
+import hashlib
+import json
 import os
 import platform
 import time
@@ -812,6 +814,16 @@ class MIoTSpecInstance:
 
 
 
+def _resolve_alias(data: Optional[dict], urn: str) -> Any:
+    """The rules for urn, following string aliases to another urn."""
+    seen: set[str] = set()
+    rules = (data or {}).get(urn)
+    while isinstance(rules, str) and rules not in seen:
+        seen.add(rules)
+        rules = (data or {}).get(rules)
+    return rules
+
+
 class _SpecBoolTranslation:
     """
     Boolean value translation.
@@ -945,6 +957,10 @@ class _SpecFilter:
         self._cache = None
         self._data = None
 
+    def rules_for(self, urn_key: str) -> Any:
+        """The filter of a urn, for the conversion rules fingerprint."""
+        return (self._data or {}).get(urn_key)
+
     async def set_spec_spec(self, urn_key: str) -> None:
         """MUST call init_async() first."""
         if not self._data:
@@ -1024,6 +1040,10 @@ class _SpecAdd:
         self._data = None
         self._selected = None
 
+    def rules_for(self, urn: str) -> Any:
+        """The rules of a urn, for the conversion rules fingerprint."""
+        return _resolve_alias(self._data, urn)
+
     async def set_spec_async(self, urn: str) -> None:
         if not self._data:
             return
@@ -1076,6 +1096,10 @@ class _SpecModify:
     async def deinit_async(self) -> None:
         self._data = None
         self._selected = None
+
+    def rules_for(self, urn: str) -> Any:
+        """The rules of a urn, for the conversion rules fingerprint."""
+        return _resolve_alias(self._data, urn)
 
     async def set_spec_async(self, urn: str) -> None:
         if not self._data:
@@ -1147,6 +1171,10 @@ class MIoTSpecParser:
     _spec_filter: _SpecFilter
     _spec_add: _SpecAdd
     _spec_modify: _SpecModify
+    # multi_lang.json of the integration, keyed by urn without the version
+    _multi_lang_rules: dict
+    # A cached spec could not be parsed again with newer rules, e.g. offline
+    _reparse_failed: bool
 
     _init_done: bool
 
@@ -1166,6 +1194,8 @@ class MIoTSpecParser:
         self._spec_filter = _SpecFilter(loop=self._main_loop)
         self._spec_add = _SpecAdd(loop=self._main_loop)
         self._spec_modify = _SpecModify(loop=self._main_loop)
+        self._multi_lang_rules = {}
+        self._reparse_failed = False
 
         self._init_done = False
 
@@ -1173,12 +1203,25 @@ class MIoTSpecParser:
         if self._init_done is True:
             return
 
-        _, _, _, _, std_lib_cache = await asyncio.gather(
+        results = await asyncio.gather(
             self._bool_trans.init_async(), self._spec_filter.init_async(),
             self._spec_add.init_async(), self._spec_modify.init_async(),
             self._storage.load_async(domain=self._DOMAIN,
                                      name='spec_std_lib',
-                                     type_=dict))
+                                     type_=dict),
+            self._main_loop.run_in_executor(
+                None, load_json_file,
+                os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                             'specs/multi_lang.json')),
+            return_exceptions=True)
+        std_lib_cache, multi_lang_rules = results[4], results[5]
+        for result in results:
+            if isinstance(result, BaseException):
+                _LOGGER.error('spec parser init, %s', result)
+        if isinstance(std_lib_cache, BaseException):
+            std_lib_cache = None
+        self._multi_lang_rules = (
+            multi_lang_rules if isinstance(multi_lang_rules, dict) else {})
         if (isinstance(std_lib_cache, dict) and 'data' in std_lib_cache and
                 'ts' in std_lib_cache and
                 isinstance(std_lib_cache['ts'], int) and
@@ -1225,8 +1268,21 @@ class MIoTSpecParser:
         if not skip_cache:
             cache_result = await self.__cache_get(urn=urn)
             if isinstance(cache_result, dict):
-                _LOGGER.debug('get from cache, %s', urn)
-                return MIoTSpecInstance.load(specs=cache_result)
+                rules = self.rules_fingerprint(urn)
+                if cache_result.get('rules') == rules:
+                    _LOGGER.debug('get from cache, %s', urn)
+                    return MIoTSpecInstance.load(specs=cache_result)
+                if 'rules' not in cache_result and not self.has_rules(urn):
+                    # Cached before specs recorded their rules, and no rule
+                    # applies: keep it. Parsing it again could only pick up
+                    # newer translations, and the entity ID migration would
+                    # then rename entities.
+                    await self.__cache_set(
+                        urn=urn, data={**cache_result, 'rules': rules})
+                    return MIoTSpecInstance.load(specs=cache_result)
+                # The conversion rules of this urn changed since it was
+                # parsed: parse again so rule fixes apply
+                return await self.__parse_stale(urn, cache_result)
         # Retry three times
         for index in range(3):
             try:
@@ -1235,6 +1291,52 @@ class MIoTSpecParser:
                 _LOGGER.error('parse error, retry, %d, %s, %s, %s', index, urn,
                               err, traceback.format_exc())
         return None
+
+    async def __parse_stale(
+        self, urn: str, cache: dict
+    ) -> MIoTSpecInstance:
+        """Parse a spec cached with other conversion rules again.
+
+        It is tried once. When that fails, for example while offline, the
+        cached spec is used, and so are the other outdated ones in this run
+        instead of waiting for each download; the next start tries again.
+        """
+        if not self._reparse_failed:
+            _LOGGER.info('conversion rules changed, parse again, %s', urn)
+            try:
+                return await self.__parse(urn=urn)
+            except Exception as err:  # pylint: disable=broad-exception-caught
+                self._reparse_failed = True
+                _LOGGER.warning(
+                    'parse with the new conversion rules failed, using the '
+                    'cached spec until the next start, %s, %s', urn, err)
+        return MIoTSpecInstance.load(specs=cache)
+
+    def __rules_for(self, urn: str) -> dict:
+        urn_key = ':'.join(urn.split(':')[:6])
+        return {
+            'filter': self._spec_filter.rules_for(urn_key),
+            'add': self._spec_add.rules_for(urn),
+            'modify': self._spec_modify.rules_for(urn),
+            'multi_lang': self._multi_lang_rules.get(urn_key),
+        }
+
+    def has_rules(self, urn: str) -> bool:
+        """Whether a rule file of the integration has an entry for a urn."""
+        return any(rule is not None for rule in self.__rules_for(urn).values())
+
+    def rules_fingerprint(self, urn: str) -> str:
+        """A hash of the conversion rules of one urn.
+
+        Stored with each parsed spec, so a release that changes the
+        spec_filter, spec_add, spec_modify or multi_lang.json entries of a urn
+        parses that spec again instead of using the cache. bool_trans.yaml
+        applies to every device and is left out; bump VERSION to parse every
+        spec again. MUST await init first.
+        """
+        rules = {'version': self.VERSION, **self.__rules_for(urn)}
+        return hashlib.sha256(json.dumps(
+            rules, sort_keys=True, default=str).encode()).hexdigest()[:16]
 
     async def refresh_async(self, urn_list: list[str]) -> int:
         """MUST await init first !!!"""
@@ -1539,5 +1641,6 @@ class MIoTSpecParser:
 
             spec_instance.services.append(spec_service)
 
-        await self.__cache_set(urn=urn, data=spec_instance.dump())
+        await self.__cache_set(urn=urn, data={
+            **spec_instance.dump(), 'rules': self.rules_fingerprint(urn)})
         return spec_instance

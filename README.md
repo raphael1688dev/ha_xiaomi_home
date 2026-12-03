@@ -166,7 +166,7 @@ logger:
 ```
 
 - **`mips connection remains unavailable (...)`**: the cloud MQTT connection has been down for over 2 minutes and the integration keeps retrying. The text in brackets is the last error. Recovery is logged at INFO as `mips connection recovered`.
-- **Entities missing or wrong after editing spec files**: open the integration's **Configure** page and run **Update entity conversion rules**.
+- **Entities missing or wrong after editing spec files**: restart Home Assistant; devices whose entries in `spec_filter.yaml`, `spec_add.json`, `spec_modify.yaml` or `multi_lang.json` changed are converted again. To convert every device again, open the integration's **Configure** page and run **Update entity conversion rules**.
 
 Report problems in the [issue tracker](https://github.com/raphael1688dev/ha_xiaomi_home/issues). Include the device model, your region and a debug log, with account details removed.
 
