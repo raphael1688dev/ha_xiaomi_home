@@ -32,7 +32,7 @@ from .miot_error import (
 from .miot_mips import (
     MIoTDeviceState, MipsCloudClient, MipsDeviceState,
     MipsLocalClient)
-from .miot_lan import MIoTLan
+from .miot_lan import MIIO_SPECS, MIoTLan
 from .miot_network import MIoTNetwork
 from .miot_storage import MIoTCert, MIoTStorage
 from .miot_mdns import MipsService, MipsServiceState
@@ -382,6 +382,7 @@ class MIoTClient:
                         handler=self.__on_mips_local_state_changed)
                     mips.connect()
             # Lan ctrl
+            await self.__report_miio_async()
             await self._miot_lan.vote_for_lan_ctrl_async(
                 key=f'{self._uid}-{self._cloud_server}', vote=True)
             self._miot_lan.sub_lan_state(
@@ -455,6 +456,8 @@ class MIoTClient:
                     devices=list(self._device_list_cache.keys()))
             await self._miot_lan.vote_for_lan_ctrl_async(
                 key=f'{self._uid}-{self._cloud_server}', vote=False)
+            await self._miot_lan.set_miio_required_async(
+                key=f'{self._uid}-{self._cloud_server}', required=False)
         # Cancel refresh auth info
         if self._refresh_token_timer:
             self._refresh_token_timer.cancel()
@@ -589,6 +592,10 @@ class MIoTClient:
             if device_cloud and device_cloud.get('online', False):
                 return 'Cloud'
         return 'Offline'
+
+    def is_miio_device(self, did: str) -> bool:
+        """The device's model has a MIIO table (native LAN control)."""
+        return self._device_list_cache.get(did, {}).get('model') in MIIO_SPECS
 
     @property
     def device_list(self) -> dict:
@@ -1150,6 +1157,7 @@ class MIoTClient:
             domain='miot_devices',
             name=f'{self._uid}_{self._cloud_server}',
             data=self._device_list_cache)
+        await self.__report_miio_async()
         # Update notify
         self.__request_show_devices_changed_notify()
 
@@ -1724,6 +1732,15 @@ class MIoTClient:
         ):
             _LOGGER.error('save device list to cache failed')
 
+    async def __report_miio_async(self) -> None:
+        """Tell the shared LAN layer whether this client has MIIO-spec
+        devices: behind a central hub gateway it runs for them."""
+        await self._miot_lan.set_miio_required_async(
+            key=f'{self._uid}-{self._cloud_server}',
+            required=self._ctrl_mode in [CtrlMode.AUTO, CtrlMode.LOCAL]
+            and any(self.is_miio_device(did)
+                    for did in self._device_list_cache))
+
     @final
     async def __refresh_cloud_devices_async(self) -> None:
         _LOGGER.debug(
@@ -1763,6 +1780,8 @@ class MIoTClient:
                 message=None, notify_key='device_cloud')
         cloud_list: dict[str, dict] = result['devices']
         await self.__update_devices_from_cloud_async(cloud_list=cloud_list)
+        # Also while the LAN layer is down: the report may start it
+        await self.__report_miio_async()
         # Update lan device
         if (
             self._ctrl_mode in [CtrlMode.AUTO, CtrlMode.LOCAL]

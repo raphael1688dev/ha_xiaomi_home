@@ -26,7 +26,13 @@ class MIoTLanManager:
         if device_gw and self.client.mips_local.get(
                 device_gw.get('group_id'), None):
             return True
-        return did in self.client.device_list_lan
+        return self.__lan_reads(did)
+
+    def __lan_reads(self, did: str) -> bool:
+        """With a gateway, the LAN reader takes only MIIO devices."""
+        if did not in self.client.device_list_lan:
+            return False
+        return not self.client.mips_local or self.client.is_miio_device(did)
 
     async def refresh_props_from_lan(self) -> bool:
         if not self.client.miot_lan.init_done:
@@ -38,7 +44,7 @@ class MIoTLanManager:
             did = key.split('|')[0]
             if any(k.startswith(f'{did}|') for k in task_keys):
                 continue
-            if did not in self.client.device_list_lan:
+            if not self.__lan_reads(did):
                 continue
             params = self.client.refresh_props_list.pop(key)
             if not isinstance(params, dict) or not all(

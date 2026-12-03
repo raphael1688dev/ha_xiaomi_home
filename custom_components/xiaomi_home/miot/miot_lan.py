@@ -451,6 +451,11 @@ class MIoTLan:
 
     _lan_state_sub_map: dict[str, Callable[[bool], Coroutine]]
     _lan_ctrl_vote_map: dict[str, bool]
+    # Per client: whether it has MIIO-spec devices (OR-ed)
+    _miio_required_map: dict[str, bool]
+    # Internal loop: behind a central hub gateway only MIIO-spec
+    # devices are served
+    _miio_only: bool
 
     _profile_models: dict[str, dict]
 
@@ -512,6 +517,8 @@ class MIoTLan:
 
         self._lan_state_sub_map = {}
         self._lan_ctrl_vote_map = {}
+        self._miio_required_map = {}
+        self._miio_only = False
 
         self._ignore_mips_service = ignore_mips_service
         self._init_lock = asyncio.Lock()
@@ -552,6 +559,26 @@ class MIoTLan:
         self._ignore_mips_service = ignore
         if self._ignore_mips_service and not self._init_done:
             self._main_loop.create_task(self.init_async())
+        elif self._ignore_mips_service:
+            # Gateways are ignored from now on: the layer serves every device
+            self._internal_loop.call_soon_threadsafe(
+                self.__set_miio_only, False)
+
+    @property
+    def _gateway_visible(self) -> bool:
+        return (not self._ignore_mips_service
+                and len(self._mips_service.get_services()) > 0)
+
+    async def set_miio_required_async(self, key: str, required: bool) -> None:
+        """Report whether a client has MIIO-spec devices. Behind a central
+        hub gateway the layer runs while any client has them."""
+        if self._miio_required_map.get(key, False) == required:
+            return
+        self._miio_required_map[key] = required
+        if any(self._miio_required_map.values()):
+            await self.init_async()
+        elif self._gateway_visible:
+            await self.deinit_async()
 
     async def init_async(self) -> None:
         # Avoid race condition
@@ -565,8 +592,10 @@ class MIoTLan:
             if not any(self._lan_ctrl_vote_map.values()):
                 _LOGGER.info('no vote for lan ctrl')
                 return
-            if not self._ignore_mips_service and len(
-                    self._mips_service.get_services()) > 0:
+            # Behind a central gateway the layer serves only MIIO-spec
+            # devices, so it starts only while a client has them
+            miio_only = self._gateway_visible
+            if miio_only and not any(self._miio_required_map.values()):
                 _LOGGER.info(
                     'central hub gateway service exist, skipping lan init')
                 return
@@ -590,6 +619,7 @@ class MIoTLan:
             self._thread = threading.Thread(target=self.__internal_loop_thread)
             self._thread.name = 'miot_lan'
             self._thread.daemon = True
+            self._miio_only = miio_only
             self._thread.start()
             self._init_done = True
             for handler in list(self._lan_state_sub_map.values()):
@@ -1070,8 +1100,15 @@ class MIoTLan:
             return
 
         if len(self._mips_service.get_services()) > 0:
-            _LOGGER.info('find central service, deinit miot lan')
-            await self.deinit_async()
+            if not any(self._miio_required_map.values()):
+                _LOGGER.info('find central service, deinit miot lan')
+                await self.deinit_async()
+            else:
+                await self.init_async()
+                if self._init_done:
+                    # Keep the layer for the MIIO-spec devices only
+                    self._internal_loop.call_soon_threadsafe(
+                        self.__set_miio_only, True)
         else:
             _LOGGER.info('no central service, init miot lan')
             await self.init_async()
@@ -1220,6 +1257,24 @@ class MIoTLan:
         data.handler(
             dev_list, data.handler_ctx)
 
+    def __set_miio_only(self, miio_only: bool) -> None:
+        lifted = self._miio_only and not miio_only
+        self._miio_only = miio_only
+        if lifted:
+            # Clients offer again the devices the narrowed layer skipped
+            for handler in list(self._lan_state_sub_map.values()):
+                asyncio.run_coroutine_threadsafe(handler(True), self._main_loop)
+        if not miio_only:
+            return
+        for did, device in list(self._lan_devices.items()):
+            if device.model in MIIO_SPECS:
+                continue
+            # The gateway takes it over: tell the clients it left the LAN
+            if device.online:
+                self.broadcast_device_state(
+                    did=did, state={'online': False, 'push_available': False})
+            self._lan_devices.pop(did).on_delete()
+
     def __update_devices(self, devices: dict[str, dict]) -> None:
         for did, info in devices.items():
             # did MUST be digit(UINT64)
@@ -1228,6 +1283,9 @@ class MIoTLan:
                 continue
 
             model = info.get('model')
+            if self._miio_only and model not in MIIO_SPECS:
+                # Behind a central hub gateway the gateway serves it
+                continue
 
             if model in MIIO_SPECS:
                 _LOGGER.info('model supports miio native transpilation, %s, %s',

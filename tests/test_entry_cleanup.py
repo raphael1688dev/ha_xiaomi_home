@@ -56,6 +56,7 @@ async def test_unload_dismisses_a_shown_gateway_disconnect() -> None:
     client._central_disconnect_notified = {"g1"}
     client._miot_lan = MagicMock(init_done=False)
     client._miot_lan.vote_for_lan_ctrl_async = AsyncMock()
+    client._miot_lan.set_miio_required_async = AsyncMock()
     client._device_list_cache = {}
     client._refresh_props_timer = None
     client._refresh_props_list = {}
