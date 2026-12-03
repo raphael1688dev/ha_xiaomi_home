@@ -597,6 +597,30 @@ class MIoTClient:
         """The device's model has a MIIO table (native LAN control)."""
         return self._device_list_cache.get(did, {}).get('model') in MIIO_SPECS
 
+    def is_miio_lan_prop(
+        self, did: str, siid: int, piid: int, write: bool = False
+    ) -> bool:
+        """The native MIIO path serves this property now: the device's
+        table covers it (with a setter for a write) and the device is
+        online over the LAN."""
+        model = self._device_list_cache.get(did, {}).get('model')
+        cfg = MIIO_SPECS.get(model, {}).get('miio_specs', {}).get(
+            f'prop.{siid}.{piid}')
+        return bool(
+            cfg and cfg.get('prop') and (not write or cfg.get('setter'))
+            and self._device_list_lan.get(did, {}).get('online', False))
+
+    def is_miio_lan_first(self, did: str, siid: int, piid: int) -> bool:
+        """Local polling (Local mode, or Auto with Local first): the LAN
+        reads a MIIO device's property first; the gateway and the cloud
+        yield to it."""
+        return (
+            (self._ctrl_mode == CtrlMode.LOCAL or (
+                self._ctrl_mode == CtrlMode.AUTO
+                and self._entry_data.get(
+                    'poll_priority', 'cloud_first') == 'local_first'))
+            and self.is_miio_lan_prop(did, siid, piid))
+
     @property
     def device_list(self) -> dict:
         return self._device_list_cache
@@ -842,6 +866,7 @@ class MIoTClient:
                 device_gw and device_gw.get('online', False)
                 and device_gw.get('specv2_access', False)
                 and 'group_id' in device_gw
+                and not self.is_miio_lan_prop(did, siid, piid, write=True)
             ):
                 mips = self._mips_local.get(device_gw['group_id'], None)
                 if mips is None:
@@ -866,7 +891,12 @@ class MIoTClient:
                         self.__get_exec_error_with_rc(rc=rc))
             # Lan control
             device_lan = self._device_list_lan.get(did, None)
-            if device_lan and device_lan.get('online', False):
+            # A MIIO device writes over the LAN only what its table covers
+            if (
+                device_lan and device_lan.get('online', False)
+                and (not self.is_miio_device(did)
+                     or self.is_miio_lan_prop(did, siid, piid, write=True))
+            ):
                 try:
                     result = await self._miot_lan.set_prop_async(
                         did=did, siid=siid, piid=piid, value=value,
@@ -1031,9 +1061,12 @@ class MIoTClient:
                         return result.get('out', [])
                     raise MIoTClientError(
                         self.__get_exec_error_with_rc(rc=rc))
-            # Lan control
+            # Lan control (no MIIO action translator)
             device_lan = self._device_list_lan.get(did, None)
-            if device_lan and device_lan.get('online', False):
+            if (
+                device_lan and device_lan.get('online', False)
+                and not self.is_miio_device(did)
+            ):
                 result = await self._miot_lan.action_async(
                     did=did, siid=siid, aiid=aiid, in_list=in_list)
                 _LOGGER.debug(
@@ -1460,8 +1493,7 @@ class MIoTClient:
                         'model':
                             info['model'],
                         'ip':
-                            info.get('local_ip') if self._cloud_server not in
-                            SUPPORT_CENTRAL_GATEWAY_CTRL else None,
+                            self.__probe_ip(info),
                         'connect_type':
                             info['connect_type']
                     }
@@ -1741,6 +1773,16 @@ class MIoTClient:
             and any(self.is_miio_device(did)
                     for did in self._device_list_cache))
 
+    def __probe_ip(self, info: dict) -> Optional[str]:
+        """IP for unicast probes: outside the central gateway regions, and
+        for MIIO devices in every region."""
+        if (
+            self._cloud_server not in SUPPORT_CENTRAL_GATEWAY_CTRL
+            or info['model'] in MIIO_SPECS
+        ):
+            return info.get('local_ip')
+        return None
+
     @final
     async def __refresh_cloud_devices_async(self) -> None:
         _LOGGER.debug(
@@ -1795,8 +1837,7 @@ class MIoTClient:
                         'model':
                             info['model'],
                         'ip':
-                            info.get('local_ip') if self._cloud_server not in
-                            SUPPORT_CENTRAL_GATEWAY_CTRL else None,
+                            self.__probe_ip(info),
                         'connect_type':
                             info['connect_type']
                     }
@@ -2017,14 +2058,15 @@ class MIoTClient:
 
         for handler in handlers:
             try:
-                handled = await handler()
+                if await handler():
+                    handled = True
             except Exception as err:  # pylint: disable=broad-exception-caught
                 # Leaving here would keep _refresh_props_timer set and stop
                 # every later refresh; count it as a failed attempt instead
                 _LOGGER.warning('refresh props failed, %s, %r',
                                 getattr(handler, '__name__', handler), err)
-                handled = False
-            if handled:
+            # The gateway yields MIIO properties: the LAN still gets its turn
+            if handled and handler != self._lan_manager.refresh_props_from_gw:
                 break
 
         if handled:
