@@ -27,8 +27,10 @@ from .common import (
 
 try:
     from .miio_specs import MIIO_SPECS
-except ImportError:
+except (ImportError, SyntaxError) as err:
     MIIO_SPECS = {}
+    logging.getLogger(__name__).error(
+        'import miio_specs failed, MIIO support is disabled: %s', err)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -954,6 +956,12 @@ class MIoTLan:
 
         if result_obj and 'result' in result_obj:
             return {'did': device.did, 'siid': siid, 'piid': piid, 'code': 0}
+
+        # A miIO error nests its code in 'error': return code and message
+        error = result_obj.get('error') if result_obj else None
+        if isinstance(error, dict) and 'code' in error:
+            return {'code': error['code'],
+                    'message': error.get('message', 'device error')}
 
         if result_obj and 'code' in result_obj:
             return result_obj

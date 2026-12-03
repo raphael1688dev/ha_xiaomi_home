@@ -27,7 +27,7 @@ from .const import (
     DEFAULT_COVER_DEAD_ZONE_WIDTH)
 from .miot_cloud import MIoTHttpClient, MIoTOauthClient
 from .miot_error import (
-    MIoTClientError, MIoTHttpError, MIoTErrorCode,
+    MIoTClientError, MIoTHttpError, MIoTError, MIoTErrorCode,
     MIoTOauthError, MIoTMipsError)
 from .miot_mips import (
     MIoTDeviceState, MipsCloudClient, MipsDeviceState,
@@ -860,12 +860,12 @@ class MIoTClient:
             # Lan control
             device_lan = self._device_list_lan.get(did, None)
             if device_lan and device_lan.get('online', False):
-                result = await self._miot_lan.set_prop_async(did=did,
-                                                             siid=siid,
-                                                             piid=piid,
-                                                             value=value,
-                                                             props=props,
-                                                             max_val=max_val)
+                try:
+                    result = await self._miot_lan.set_prop_async(
+                        did=did, siid=siid, piid=piid, value=value,
+                        props=props, max_val=max_val)
+                except MIoTError as err:
+                    raise MIoTClientError(str(err)) from err
                 _LOGGER.debug(
                     'lan set prop, %s.%d.%d, %s -> %s',
                     did, siid, piid, value, result)
@@ -874,7 +874,8 @@ class MIoTClient:
                 if rc in [0, 1]:
                     return True
                 raise MIoTClientError(
-                    self.__get_exec_error_with_rc(rc=rc))
+                    self.__get_exec_error_with_rc(
+                        rc=rc, message=(result or {}).get('message')))
 
         # Cloud control
         if self._ctrl_mode != CtrlMode.LOCAL:
@@ -1159,12 +1160,15 @@ class MIoTClient:
                 await self.remove_device_async(did)
                 break
 
-    def __get_exec_error_with_rc(self, rc: int) -> str:
+    def __get_exec_error_with_rc(
+        self, rc: int, message: Optional[str] = None
+    ) -> str:
         err_msg: Optional[str] = self._i18n.translate_str(
             key=f'error.common.{rc}')
         if not err_msg:
-            err_msg = f'{self._i18n.translate_str(key="error.common.-10000")}, '
-            err_msg += f'code={rc}'
+            # No common text: show the text the device sent (miIO)
+            unknown = self._i18n.translate_str(key='error.common.-10000')
+            err_msg = f'{message or unknown}, code={rc}'
         return (
             f'{self._i18n.translate_str(key="miot.client.device_exec_error")}, '
             + err_msg)
