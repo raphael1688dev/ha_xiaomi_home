@@ -1,5 +1,5 @@
 # CHANGELOG
-## Unreleased
+## v0.5.28 (Mod)
 ### Fixed
 - Fixes to the conversion rules (`spec_modify.yaml`, `spec_filter.yaml`, `spec_add.json`, `multi_lang.json`) reach devices that are already set up. A parsed device spec was cached for good, so a fix shipped in a release, such as the scaled values of `chint1.valve.lcd` (v0.5.8), the air-dry mode of `xiaomi.humidifier.600` (v0.5.12) or the 1 ppm CO2 of `miaomiaoce.airm.co2`, only applied after **Update entity conversion rules** in the integration's options. Each cached spec now records the rules that applied to it, and a device whose rules changed is converted again at the next start. Reported in XiaoMi/ha_xiaomi_home#1887.
   - After updating to this version, the devices that have such a rule are converted again once at the first start, which downloads their spec. Their entity names, and with them their entity IDs, can change where a rule fix or a newer Xiaomi translation renames them, as with **Update entity conversion rules**. Other devices keep their cached conversion.

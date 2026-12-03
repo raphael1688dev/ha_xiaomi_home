@@ -176,7 +176,10 @@ Report problems in the [issue tracker](https://github.com/raphael1688dev/ha_xiao
 
 The most recent releases are listed below. Older versions are in the [CHANGELOG](./CHANGELOG.md) and on the [Releases](https://github.com/raphael1688dev/ha_xiaomi_home/releases) page.
 
-### Version 20261201r60 (v0.5.27 Mod) — Latest
+### Version 20261203r61 (v0.5.28 Mod) — Latest
+- **Rule Fixes Reach Existing Devices**: A fix to the conversion rules of a device model now applies at the next start, without running **Update entity conversion rules**. After updating, the devices that have such a rule are converted again once; their entity names and IDs can change where a rule fix or a newer Xiaomi translation renames them.
+
+### Version 20261201r60 (v0.5.27 Mod)
 - **Complete Event Arguments**: Event arguments that share a description, such as the "NA" arguments of `xiaomi.lock.d100e`, no longer overwrite each other. A central hub gateway disconnect notification is dismissed when the entry is unloaded. Both from XiaoMi/ha_xiaomi_home#1881 and #1882 by @Alexander683.
 
 ### Version 20261130r59 (v0.5.26 Mod)
