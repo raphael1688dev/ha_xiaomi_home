@@ -1915,8 +1915,17 @@ class MIoTClient:
                     'refresh gw devices with group_id temporarily failed '
                     '(attempt %d/3), will retry in %ds, %s, %s: %s',
                     retries, retry_delay, self._uid, group_id, err)
-            else:
+            elif retries == 4:
+                # A gateway that never answers (XiaoMi/ha_xiaomi_home#1888)
+                # would log this every minute for as long as it is down
                 _LOGGER.warning(
+                    'refresh gw devices with group_id failed (attempt %d), '
+                    'keeps retrying every %ds or less and logs again when '
+                    'it succeeds, %s, %s: %s',
+                    retries, min(REFRESH_GATEWAY_DEVICES_DELAY * 16, 60),
+                    self._uid, group_id, err)
+            else:
+                _LOGGER.debug(
                     'refresh gw devices with group_id failed (attempt %d), '
                     'will retry in %ds, %s, %s: %s',
                     retries, retry_delay, self._uid, group_id, err)
@@ -1924,7 +1933,10 @@ class MIoTClient:
                 group_id=group_id, delay=retry_delay)
             return
 
-        self._mips_local_refresh_retry_counts.pop(group_id, None)
+        if self._mips_local_refresh_retry_counts.pop(group_id, 0) > 3:
+            _LOGGER.info(
+                'refresh gw devices with group_id succeeded again, %s, %s',
+                self._uid, group_id)
         await self.__update_devices_from_gw_async(
             gw_list=gw_list, group_id=group_id, filter_dids=[
                 did for did, info in self._device_list_gateway.items()
