@@ -1,5 +1,5 @@
 # CHANGELOG
-## Unreleased
+## v0.5.30 (Mod)
 ### Fixed
 - A central hub gateway that does not return its device list no longer fills the log. The integration retried every minute and logged a warning each time, for as long as the gateway did not answer; meanwhile its devices are controlled through the cloud. The first three failures are still logged at info level and the fourth as a warning; later failures are logged at debug level, and an info message says when the device list is received again. Reported in XiaoMi/ha_xiaomi_home#1888.
 
