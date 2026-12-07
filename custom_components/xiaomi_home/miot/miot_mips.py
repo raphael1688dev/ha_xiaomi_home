@@ -1056,6 +1056,10 @@ class _MipsClient(ABC):
 class MipsCloudClient(_MipsClient):
     """MIoT Pub/Sub Cloud Client."""
     _mqtt_client_class: type[Client] = _MipsCloudMQTTClient
+    # The cloud broker closes the connection when a client sends a burst
+    # of SUBSCRIBE packets: about 140 within 0.3 s after connecting were
+    # enough (2026-12). Spread them over several seconds instead.
+    MIPS_SUB_PATCH: int = 30
     # pylint: disable=unused-argument
     # pylint: disable=inconsistent-quotes
     _msg_matcher: MIoTMatcher
