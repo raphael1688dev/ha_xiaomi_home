@@ -1,4 +1,8 @@
 # CHANGELOG
+## Unreleased
+### Fixed
+- The Xiaomi smart fish tank M200 (`xiaomi.fishbowl.m200`) shows the same state as the Mi Home app when it is controlled through a central hub gateway. The gateway answered with an old value of its switch and did not pass on the changes the tank reported, so the switch in Home Assistant went back to an earlier state a few seconds to minutes after it was changed, and a change made in the app did not reach Home Assistant. While the tank is reachable on the local network, Home Assistant now reads, receives and sends its changes over the local network instead of through the gateway; its control path shows LAN. When it is not reachable there, the gateway is used as before. Other devices keep using the gateway first.
+
 ## v0.5.30 (Mod)
 ### Fixed
 - A central hub gateway that does not return its device list no longer fills the log. The integration retried every minute and logged a warning each time, for as long as the gateway did not answer; meanwhile its devices are controlled through the cloud. The first three failures are still logged at info level and the fourth as a warning; later failures are logged at debug level, and an info message says when the device list is received again. Reported in XiaoMi/ha_xiaomi_home#1888.

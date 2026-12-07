@@ -96,6 +96,7 @@ def _refresh_client() -> MagicMock:
     client.miot_network.network_status = True
     client.device_list_lan = {"dev1": {"ip": "192.168.1.100"}}
     client.device_list_gateway = {"dev1": {"group_id": "g1"}}
+    client.prefers_lan.return_value = False
     client.refresh_props_list = {
         "dev1|2|1": {"did": "dev1", "siid": 2, "piid": 1}}
     return client

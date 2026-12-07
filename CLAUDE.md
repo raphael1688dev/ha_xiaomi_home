@@ -184,7 +184,7 @@ logger:
 - **Cloud Control**: MQTT message subscription + HTTP command API
 - **Local Control**: Via Xiaomi Central Hub Gateway (firmware 3.3.0_0023+, China region only: `SUPPORT_CENTRAL_GATEWAY_CTRL` in `miot/const.py`) or LAN control (IP devices only, may be unstable)
 
-Central gateway local control takes priority over LAN control when both are available.
+Central gateway local control takes priority over LAN control when both are available, except for the models in `LAN_FIRST_MODELS` (`miot/const.py`, `MIoTClient.prefers_lan`): while such a device is online on the LAN, its pushes, reads and commands use the LAN, because the gateway reports stale values for it (`xiaomi.fishbowl.m200`).
 
 ## Multi-Region Support
 
@@ -209,7 +209,7 @@ LAN control translates MIoT property writes into MIIO commands in Python, but on
 `_async_migrate_legacy_entity_ids` in `__init__.py` runs at every start. It removes legacy notify and button entries whose unique ID equals their entity ID, and moves an entity ID to the current `{did_tag}_{model}_{name}` ID (`MIoTDevice.get_expected_entity_ids()`) only when the ID is in a legacy format: the upstream one, which starts with the device unique ID (`{brand}_{did_tag}_{model}`), or the slugified unique ID. Unique IDs that still have the platform prefix are matched without it. Any other ID that differs from the current one is kept, because the user picked it or the names it was built from changed (a newer translation, a rule fix, Update entity conversion rules), and renaming it breaks automations. Do not widen the migration to IDs in the current format. The unique ID migration (`xiaomi_home.` prefix, duplicate `_2` recovery) was removed in r14. Service unique IDs are lowercase and built with `slugify_description=True` to match existing registry entries (for example `indicator_light`).
 
 ### 3. Behavior that fixes depend on
-- Local-mode property polling asks the central hub gateway before LAN.
+- Local-mode property polling asks the central hub gateway before LAN, except for `LAN_FIRST_MODELS`.
 - `remove_device_async` also removes the device from memory, so a deleted device does not come back.
 - `miot_device.py` rejects malformed optional services.
 - `light.py` keeps modes and brightness levels in one `_effect_map`, so neither overwrites the other.

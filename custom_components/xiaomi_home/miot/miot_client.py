@@ -21,7 +21,7 @@ from homeassistant.components import zeroconf
 from .common import MIoTMatcher, slugify_did
 from .const import (
     DEFAULT_CTRL_MODE, DEFAULT_INTEGRATION_LANGUAGE, DEFAULT_NICK_NAME, DOMAIN,
-    LAN_CAPABLE_CONNECT_TYPES, MIHOME_CERT_EXPIRE_MARGIN,
+    LAN_CAPABLE_CONNECT_TYPES, LAN_FIRST_MODELS, MIHOME_CERT_EXPIRE_MARGIN,
     MIHOME_ERR_DEVICE_OFFLINE, MIHOME_ERR_DEVICE_REMOVED,
     NETWORK_REFRESH_INTERVAL, OAUTH2_CLIENT_ID, SUPPORT_CENTRAL_GATEWAY_CTRL,
     DEFAULT_COVER_DEAD_ZONE_WIDTH)
@@ -571,11 +571,23 @@ class MIoTClient:
             self._persistence_notify(
                 self.__gen_notify_key('dev_list_changed'), None, None)
 
+    def prefers_lan(self, did: str) -> bool:
+        """Whether a device skips the gateway for the LAN.
+
+        True for a model in LAN_FIRST_MODELS while the device is online on
+        the LAN; the gateway reports stale values for those models.
+        """
+        return (
+            self._device_list_cache.get(did, {}).get('model', None)
+            in LAN_FIRST_MODELS
+            and self._device_list_lan.get(did, {}).get('online', False))
+
     def get_device_control_path(self, did: str) -> str:
         if self._ctrl_mode in [CtrlMode.AUTO, CtrlMode.LOCAL]:
             device_gw = self._device_list_gateway.get(did, None)
             if (
                 device_gw and device_gw.get('online', False)
+                and not self.prefers_lan(did)
                 and device_gw.get('specv2_access', False)
                 and 'group_id' in device_gw
                 and self._mips_local.get(device_gw['group_id']) is not None
@@ -833,6 +845,7 @@ class MIoTClient:
             device_gw = self._device_list_gateway.get(did, None)
             if (
                 device_gw and device_gw.get('online', False)
+                and not self.prefers_lan(did)
                 and device_gw.get('specv2_access', False)
                 and 'group_id' in device_gw
             ):
@@ -954,6 +967,7 @@ class MIoTClient:
             device_gw = self._device_list_gateway.get(did, None)
             if (
                 device_gw and device_gw.get('online', False)
+                and not self.prefers_lan(did)
                 and device_gw.get('specv2_access', False)
                 and 'group_id' in device_gw
             ):
@@ -1007,6 +1021,7 @@ class MIoTClient:
         if self._ctrl_mode in [CtrlMode.AUTO, CtrlMode.LOCAL]:
             if (
                 device_gw and device_gw.get('online', False)
+                and not self.prefers_lan(did)
                 and device_gw.get('specv2_access', False)
                 and 'group_id' in device_gw
             ):
@@ -1234,6 +1249,7 @@ class MIoTClient:
                 did in self._device_list_gateway
                 and self._device_list_gateway[did].get('online', False)
                 and self._device_list_gateway[did].get('push_available', False)
+                and not self.prefers_lan(did)
             ):
                 from_new = self._device_list_gateway[did]['group_id']
             elif (

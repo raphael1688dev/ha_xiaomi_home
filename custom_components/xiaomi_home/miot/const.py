@@ -55,6 +55,15 @@ UNSUPPORTED_MODELS: frozenset[str] = frozenset({
     'k0918.toothbrush.t700'
 })
 
+# Wi-Fi devices that the central hub gateway lists but reports stale values
+# for: it answers property reads with an old value and does not forward the
+# device's property changes, while the device itself sends them over the LAN.
+# While such a device is reachable over the LAN, it is subscribed, read and
+# controlled over the LAN instead of through the gateway.
+LAN_FIRST_MODELS: frozenset[str] = frozenset({
+    'xiaomi.fishbowl.m200',
+})
+
 DEFAULT_CLOUD_SERVER: str = 'cn'
 
 # Use MappingProxyType to enforce read-only dictionary, preventing runtime

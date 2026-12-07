@@ -96,7 +96,7 @@ class MIoTLanManager:
             if any(k.startswith(f'{did}|') for k in task_keys):
                 continue
             device_gw = self.client.device_list_gateway.get(did, None)
-            if not device_gw:
+            if not device_gw or self.client.prefers_lan(did):
                 continue
             mips_gw = self.client.mips_local.get(device_gw['group_id'], None)
             if not mips_gw:
