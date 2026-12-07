@@ -1,5 +1,5 @@
 # CHANGELOG
-## Unreleased
+## v0.5.31 (Mod)
 ### Fixed
 - The Xiaomi smart fish tank M200 (`xiaomi.fishbowl.m200`) shows the same state as the Mi Home app when it is controlled through a central hub gateway. The gateway answered with an old value of its switch and did not pass on the changes the tank reported, so the switch in Home Assistant went back to an earlier state a few seconds to minutes after it was changed, and a change made in the app did not reach Home Assistant. While the tank is reachable on the local network, Home Assistant now reads, receives and sends its changes over the local network instead of through the gateway; its control path shows LAN. When it is not reachable there, the gateway is used as before. Other devices keep using the gateway first.
 
