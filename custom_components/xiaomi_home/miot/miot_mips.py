@@ -26,6 +26,7 @@ from paho.mqtt.client import (
     DisconnectFlags,
     MQTTv5,
     MQTTMessage)
+from paho.mqtt.packettypes import PacketTypes
 from paho.mqtt.properties import Properties
 from paho.mqtt.reasoncodes import ReasonCode
 
@@ -262,6 +263,10 @@ class _MipsClient(ABC):
     MIPS_FAILURE_WARNING_INTERVAL: float = 1800
     MIPS_SUB_PATCH: int = 300
     MIPS_SUB_INTERVAL: float = 1
+    # A topic that failed this many times is retried at the slow interval
+    # instead of being dropped: a dropped topic never delivers events again.
+    MIPS_SUB_RETRY_MAX: int = 3
+    MIPS_SUB_SLOW_INTERVAL: float = 30
     main_loop: asyncio.AbstractEventLoop
     _logger: Optional[logging.Logger]
     _client_id: str
@@ -677,6 +682,10 @@ class _MipsClient(ABC):
             if self._mqtt and self._mqtt_fd != -1:
                 self._mqtt.loop_misc()
             if (self._mqtt and self._mqtt_fd != -1
+                    and self._mqtt.socket() is None):
+                self.__mips_recover_lost_socket()
+                return
+            if (self._mqtt and self._mqtt_fd != -1
                     and self._mqtt.want_write()):
                 self._internal_loop.add_writer(
                     self._mqtt_fd, self.__mqtt_write_handler)
@@ -841,41 +850,83 @@ class _MipsClient(ABC):
     ) -> None:
         self._on_mips_message(topic=msg.topic, payload=msg.payload)
 
-    def __mips_sub_internal_pending_handler(self, ctx: Any) -> None:
-        if not self._mqtt or not self._mqtt.is_connected():
-            _LOGGER.error(
-                'mips sub internal pending, but mqtt is None or disconnected')
+    def __mips_recover_lost_socket(self) -> None:
+        """Reconnect when paho dropped its socket without a disconnect.
+
+        paho 2.x can close its socket while is_connected() stays True and
+        on_disconnect is not handled. loop_read(), loop_misc() and
+        subscribe() then only return MQTT_ERR_NO_CONN, so nothing would
+        reconnect and every subscription would be lost until a reload.
+        """
+        if self._mips_reconnect_timer:
+            # A reconnect is already scheduled
             return
-        subbed_count = 1
-        for topic in list(self._mips_sub_pending_map.keys()):
-            if subbed_count > self.MIPS_SUB_PATCH:
+        self.log_info('mips socket lost without a disconnect, reconnecting')
+        if self._mqtt_timer:
+            self._mqtt_timer.cancel()
+            self._mqtt_timer = None
+        if self._mqtt_fd != -1:
+            self._internal_loop.remove_reader(self._mqtt_fd)
+            self._internal_loop.remove_writer(self._mqtt_fd)
+            self._mqtt_fd = -1
+        self.__on_disconnect(
+            self._mqtt, None, DisconnectFlags(False),
+            ReasonCode(PacketTypes.DISCONNECT, 'Unspecified error'), None)
+
+    def __mips_sub_internal_pending_handler(self, ctx: Any) -> None:
+        # The handle has fired. Clear it first, so that _mips_sub_internal
+        # schedules this handler again whatever happens below.
+        self._mips_sub_pending_timer = None
+        if not self._mqtt or not self._mqtt.is_connected():
+            # _on_mips_connect subscribes every topic again on reconnect
+            self.log_debug('mips sub internal pending, but mqtt disconnected')
+            return
+        pending = self._mips_sub_pending_map
+        subbed_count = 0
+        for topic in list(pending):
+            if subbed_count >= self.MIPS_SUB_PATCH:
                 break
-            count = self._mips_sub_pending_map[topic]
-            if count > 3:
-                self._mips_sub_pending_map.pop(topic)
-                self.log_error(f'retry mips sub internal error, {topic}')
+            count = pending.get(topic)
+            if count is None:
                 continue
             subbed_count += 1
             result = mid = None
             try:
                 result, mid = self._mqtt.subscribe(topic, qos=self.MIPS_QOS)
-                if result == MQTT_ERR_SUCCESS:
-                    self._mips_sub_pending_map.pop(topic)
-                    self.log_debug(f'mips sub internal success, {topic}')
-                    continue
             except Exception as err:  # pylint: disable=broad-exception-caught
                 # Catch all exception
                 self.log_error(f'mips sub internal error, {topic}. {err}')
-            self._mips_sub_pending_map[topic] = count+1
-            self.log_error(
-                f'retry mips sub internal, {count}, {topic}, {result}, {mid}')
+            if self._mips_sub_pending_map is not pending:
+                # paho ran on_disconnect inside subscribe(), which cleared
+                # the pending topics. _on_mips_connect subscribes them again.
+                return
+            if result == MQTT_ERR_SUCCESS:
+                pending.pop(topic, None)
+                self.log_debug(f'mips sub internal success, {topic}')
+                continue
+            if result == MQTT_ERR_NO_CONN:
+                # No socket although is_connected() is True. A retry cannot
+                # succeed, so do not count it: reconnect instead.
+                self.__mips_recover_lost_socket()
+                return
+            count += 1
+            pending[topic] = count
+            if count == self.MIPS_SUB_RETRY_MAX:
+                self.log_error(
+                    f'mips sub internal failed {count} times, retrying every '
+                    f'{self.MIPS_SUB_SLOW_INTERVAL}s, {topic}, {result}, {mid}')
+            else:
+                self.log_debug(
+                    f'retry mips sub internal, {count}, {topic}, {result}, '
+                    f'{mid}')
 
-        if len(self._mips_sub_pending_map):
+        if pending:
+            interval = (
+                self.MIPS_SUB_INTERVAL
+                if any(c < self.MIPS_SUB_RETRY_MAX for c in pending.values())
+                else self.MIPS_SUB_SLOW_INTERVAL)
             self._mips_sub_pending_timer = self._internal_loop.call_later(
-                self.MIPS_SUB_INTERVAL,
-                self.__mips_sub_internal_pending_handler, None)
-        else:
-            self._mips_sub_pending_timer = None
+                interval, self.__mips_sub_internal_pending_handler, None)
 
     def __mips_connect(self) -> None:
         if not self._mqtt:
