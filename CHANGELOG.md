@@ -1,5 +1,5 @@
 # CHANGELOG
-## Unreleased
+## v0.5.32 (Mod)
 ### Fixed
 - Devices that report through the Xiaomi cloud keep sending their events and changes after the cloud connection drops. When the connection to the cloud broker was lost while the integration subscribed to its devices, the subscriptions could stop for good: gateway sub-devices such as motion sensors sent no events until the entry was reloaded, and the log filled with "retry mips sub internal" errors. The integration now reconnects in that case and keeps trying a subscription that fails instead of giving it up, logging it once. Contributed by @BluerexLi (raphael1688dev/ha_xiaomi_home#6).
 - The cloud connection no longer drops right after it connects in homes with many devices. Since 2026-12-06 the Xiaomi cloud broker closes a connection that subscribes to about 140 devices at once, so in a large home the connection was dropped and reopened every 10 seconds and no events arrived. Subscriptions are now sent at most 30 per second. Contributed by @BluerexLi (raphael1688dev/ha_xiaomi_home#6).

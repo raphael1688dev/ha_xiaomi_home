@@ -22,7 +22,7 @@
         "paho-mqtt",
         "psutil"
     ],
-    "version": "20261207r64",
+    "version": "20261208r65",
     "zeroconf": [
         "_miot-central._tcp.local."
     ]

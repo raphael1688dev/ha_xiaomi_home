@@ -176,7 +176,10 @@ Report problems in the [issue tracker](https://github.com/raphael1688dev/ha_xiao
 
 The most recent releases are listed below. Older versions are in the [CHANGELOG](./CHANGELOG.md) and on the [Releases](https://github.com/raphael1688dev/ha_xiaomi_home/releases) page.
 
-### Version 20261207r64 (v0.5.31 Mod) — Latest
+### Version 20261208r65 (v0.5.32 Mod) — Latest
+- **Cloud Events Keep Coming**: Devices that report through the Xiaomi cloud, such as gateway sub-devices, keep sending events after the cloud connection drops, and the connection no longer drops right after connecting in homes with many devices. Contributed by @BluerexLi.
+
+### Version 20261207r64 (v0.5.31 Mod)
 - **Fish Tank in Sync**: The Xiaomi smart fish tank M200 shows the same switch state as the Mi Home app when a central hub gateway is set up. While the tank is reachable on the local network, it is read and controlled over the local network instead of through the gateway, which reported old values for it.
 
 ### Version 20261207r63 (v0.5.30 Mod)
