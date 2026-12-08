@@ -1,4 +1,9 @@
 # CHANGELOG
+## Unreleased
+### Fixed
+- Devices that report through the Xiaomi cloud keep sending their events and changes after the cloud connection drops. When the connection to the cloud broker was lost while the integration subscribed to its devices, the subscriptions could stop for good: gateway sub-devices such as motion sensors sent no events until the entry was reloaded, and the log filled with "retry mips sub internal" errors. The integration now reconnects in that case and keeps trying a subscription that fails instead of giving it up, logging it once. Contributed by @BluerexLi (raphael1688dev/ha_xiaomi_home#6).
+- The cloud connection no longer drops right after it connects in homes with many devices. Since 2026-12-06 the Xiaomi cloud broker closes a connection that subscribes to about 140 devices at once, so in a large home the connection was dropped and reopened every 10 seconds and no events arrived. Subscriptions are now sent at most 30 per second. Contributed by @BluerexLi (raphael1688dev/ha_xiaomi_home#6).
+
 ## v0.5.31 (Mod)
 ### Fixed
 - The Xiaomi smart fish tank M200 (`xiaomi.fishbowl.m200`) shows the same state as the Mi Home app when it is controlled through a central hub gateway. The gateway answered with an old value of its switch and did not pass on the changes the tank reported, so the switch in Home Assistant went back to an earlier state a few seconds to minutes after it was changed, and a change made in the app did not reach Home Assistant. While the tank is reachable on the local network, Home Assistant now reads, receives and sends its changes over the local network instead of through the gateway; its control path shows LAN. When it is not reachable there, the gateway is used as before. Other devices keep using the gateway first.
