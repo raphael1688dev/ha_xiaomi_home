@@ -20,7 +20,6 @@ def _lan_device() -> tuple[MagicMock, list]:
     now = [100.0]
     miot_device = _mock_miot_device()
     miot_device.is_lan_capable = True
-    miot_device.props_cache = {}
     miot_device.miot_client.main_loop = SimpleNamespace(
         time=lambda: now[0], call_later=MagicMock())
     miot_device.miot_client.set_prop_async = AsyncMock(return_value=True)
