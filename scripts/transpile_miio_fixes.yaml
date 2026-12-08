@@ -1,0 +1,445 @@
+# Fixes of scripts/transpile_miio.py (see its docstring), which builds
+# custom_components/xiaomi_home/miot/miio_specs.py from hass-xiaomi-miot.
+# After a change, run the script and commit miio_specs.py with this file.
+#
+# Fix only:
+# - values that differ from the model's MIoT profile (miot-spec.org);
+# - a command or value the firmware does not accept (see python-miio);
+# - a device property hass-xiaomi-miot does not map: add it, and add it to
+#   custom_components/xiaomi_home/miot/specs/spec_add.json too if the
+#   profile lacks it;
+# - an entry the LAN never reaches (not in the profile or spec_add.json):
+#   remove it.
+#
+# <model>: prop.<siid>.<piid>: remove, or an entry that replaces the
+# hass-xiaomi-miot one whole (an inherited one included); the model must
+# be one the script builds (WHITELIST_PREFIXES):
+#   prop: <miio property>      # read with get_prop
+#   setter: <command> | true   # true: set_<prop>; omitted: read only
+#   read: <expression>         # miio value -> MIoT value; omitted: as is
+#   write: <expression>        # MIoT value -> params or {"method": ...,
+#                              # "params": [...]}; omitted: [value]
+# Expressions use value, max_val (the range maximum on a write, else None)
+# and props.get("<miio property>"), the device's value of another
+# property: keep this form, the generator takes the name from it.
+
+dmaker.fan.p5:
+  prop.2.4:
+    prop: speed
+    setter: s_speed
+    read: '1 if int(value or 0) <= 25 else 2 if int(value or 0) <= 50 else 3 if int(value or 0) <= 75 else 4'
+    write: '[{1: 1, 2: 35, 3: 70, 4: 100}.get(int(value), int(value))]'
+  prop.200.201: remove
+
+yeelink.light.bslamp1:
+  prop.2.3:
+    prop: rgb
+    setter: true
+    read: 'int(value) if value else None'
+  prop.2.5:
+    prop: color_mode
+    read: '{"1": 1, "2": 2, "3": 1}.get(str(value), value)'
+  prop.2.101: remove
+  prop.2.102: remove
+  prop.4.1:
+    prop: name
+  prop.4.2:
+    prop: save_state
+    setter: set_ps
+    read: 'bool(int(value or 0))'
+    write: '["cfg_save_state", "1" if value else "0"]'
+  prop.4.3:
+    prop: delayoff
+  prop.4.4:
+    prop: music_on
+    read: 'bool(int(value)) if value else None'
+  prop.4.5:
+    prop: flowing
+    read: 'bool(int(value or 0))'
+  prop.4.6:
+    prop: flow_params
+
+yeelink.light.bslamp2:
+  prop.2.4:
+    prop: rgb
+    setter: true
+    read: 'int(value) if value else None'
+  prop.2.5:
+    prop: color_mode
+    read: '{"1": 1, "2": 2, "3": 1}.get(str(value), value)'
+  prop.2.101: remove
+  prop.2.102: remove
+  prop.4.1:
+    prop: name
+  prop.4.2:
+    prop: save_state
+    setter: set_ps
+    read: 'bool(int(value or 0))'
+    write: '["cfg_save_state", "1" if value else "0"]'
+  prop.4.3:
+    prop: delayoff
+  prop.4.4:
+    prop: music_on
+    read: 'bool(int(value)) if value else None'
+  prop.4.5:
+    prop: flowing
+    read: 'bool(int(value or 0))'
+  prop.4.6:
+    prop: flow_params
+  prop.4.7:
+    prop: active_mode
+    setter: set_power
+    read: 'bool(int(value)) if value else None'
+    write: '["on", "smooth", 500, 5 if value else 1]'
+  prop.4.8:
+    prop: nl_br
+    read: 'int(value) if value else None'
+
+yeelink.light.bslamp3:
+  prop.2.5:
+    prop: rgb
+    setter: true
+    read: 'int(value) if value else None'
+  prop.2.4:
+    prop: color_mode
+    read: '{"1": 1, "2": 0, "3": 1}.get(str(value), value)'
+  prop.2.101: remove
+  prop.2.102: remove
+  prop.4.1:
+    prop: name
+  prop.4.2:
+    prop: save_state
+    setter: set_ps
+    read: 'bool(int(value or 0))'
+    write: '["cfg_save_state", "1" if value else "0"]'
+  prop.4.3:
+    prop: delayoff
+  prop.4.4:
+    prop: music_on
+    read: 'bool(int(value)) if value else None'
+  prop.4.5:
+    prop: flowing
+    read: 'bool(int(value or 0))'
+  prop.4.6:
+    prop: flow_params
+  prop.4.7:
+    prop: active_mode
+    setter: set_power
+    read: 'bool(int(value)) if value else None'
+    write: '["on", "smooth", 500, 5 if value else 1]'
+  prop.4.8:
+    prop: nl_br
+    read: 'int(value) if value else None'
+  prop.4.9:
+    prop: sat
+    read: 'int(value) if value else None'
+
+yeelink.light.lamp1:
+  prop.2.4: remove
+
+yeelink.light.lamp10:
+  prop.2.4: remove
+  prop.2.101: remove
+  prop.2.102: remove
+  prop.2.5:
+    prop: rgb
+    setter: true
+    read: 'int(value) if value else None'
+
+yeelink.light.lamp15:
+  prop.200.201: remove
+  prop.200.202: remove
+  prop.200.203: remove
+  prop.200.204: remove
+  prop.2.4:
+    prop: rgb
+    setter: true
+    read: 'int(value) if value else None'
+
+yeelink.light.lamp2:
+  prop.2.102: remove
+
+yeelink.light.lamp4:
+  prop.2.2:
+    prop: bright
+    setter: true
+  prop.2.102: remove
+
+yeelink.light.lamp7:
+  prop.2.102: remove
+
+yeelink.light.lamp9:
+  prop.2.2:
+    prop: bright
+    setter: true
+    read: 'int(props.get("nl_br") or 0) if str(props.get("active_mode")) == "1" else value'
+  prop.2.4:
+    prop: active_mode
+    setter: set_ps
+    write: '["nightlight", "on" if value == 1 else "off"]'
+  prop.2.102: remove
+
+zhimi.airfresh.va2:
+  prop.2.3:
+    prop: mode
+    setter: true
+    read: '{"auto": 0, "silent": 1, "interval": 2, "low": 3, "middle": 4, "strong": 5}.get(str(value), 0)'
+    write: '[{"0": "auto", "1": "silent", "2": "interval", "3": "low", "4": "middle", "5": "strong"}.get(str(value), value)]'
+  prop.3.3:
+    prop: temp_dec
+    read: 'value / 10 if value is not None else None'
+  prop.7.1:
+    prop: led_level
+    setter: true
+    read: '{"0": 100, "1": 30, "2": 0}.get(str(value), value)'
+    write: '[{"100": 0, "30": 1, "0": 2}.get(str(value), value)]'
+  prop.3.101:
+    prop: motor1_speed
+  prop.3.103:
+    prop: average_aqi
+  prop.3.104:
+    prop: use_time
+
+zhimi.airfresh.va4:
+  prop.2.2:
+    prop: mode
+    setter: true
+    read: '{"interval": 0, "silent": 1, "auto": 2, "low": 3, "middle": 4, "strong": 5}.get(str(value), value)'
+    write: '[{"0": "interval", "1": "silent", "2": "auto", "3": "low", "4": "middle", "5": "strong"}.get(str(value), value)]'
+  prop.2.3:
+    prop: mode
+    setter: true
+    read: '{"interval": 0, "silent": 1, "auto": 2, "low": 3, "middle": 4, "strong": 5}.get(str(value), value)'
+    write: '[{"0": "interval", "1": "silent", "2": "auto", "3": "low", "4": "middle", "5": "strong"}.get(str(value), value)]'
+  prop.3.102:
+    prop: ntcT
+  prop.3.103:
+    prop: average_aqi
+  prop.3.104:
+    prop: use_time
+  prop.5.1:
+    prop: led_level
+    setter: true
+    read: '{"0": 100, "1": 30, "2": 0}.get(str(value), value)'
+    write: '[{"100": 0, "30": 1, "0": 2}.get(str(value), value)]'
+
+zhimi.fan.sa1:
+  prop.2.2:
+    prop: speed_level
+    setter: true
+    read: 'int(props.get("natural_level") or value or 0) if max_val == 100 else 1 if int(props.get("natural_level") or value or 0) <= 25 else 2 if int(props.get("natural_level") or value or 0) <= 50 else 3 if int(props.get("natural_level") or value or 0) <= 75 else 4'
+    write: '{"method": "set_natural_level" if int(props.get("natural_level") or 0) else "set_speed_level", "params": [int(value or 0)] if max_val == 100 else [{1: 1, 2: 35, 3: 74, 4: 100}.get(int(value or 0), int(value or 0) * 25)]}'
+  prop.2.5:
+    prop: natural_level
+    setter: true
+    read: '1 if int(value or 0) > 0 else 2'
+    write: '[int(props.get("natural_level") or props.get("speed_level") or 25)] if int(value or 0) == 1 else {"method": "set_speed_level", "params": [int(props.get("natural_level") or props.get("speed_level") or 25)]}'
+  prop.2.6:
+    prop: speed_level
+    setter: true
+    read: 'int(props.get("natural_level") or value or 0)'
+    write: '{"method": "set_natural_level" if int(props.get("natural_level") or 0) else "set_speed_level", "params": [int(value or 0)]}'
+  prop.4.1:
+    prop: buzzer
+    setter: true
+    read: 'int(value or 0) > 0'
+    write: '[2 if value else 0]'
+  prop.5.1:
+    prop: led_b
+    setter: true
+  prop.6.1:
+    prop: poweroff_time
+    setter: true
+  prop.9.1:
+    prop: speed
+  prop.9.2:
+    prop: ac_power
+    read: 'value in ("on", True)'
+  prop.9.3:
+    prop: use_time
+
+zhimi.fan.v2:
+  prop.2.2:
+    prop: speed_level
+    setter: true
+    read: 'int(props.get("natural_level") or value or 0) if max_val == 100 else 1 if int(props.get("natural_level") or value or 0) <= 25 else 2 if int(props.get("natural_level") or value or 0) <= 50 else 3 if int(props.get("natural_level") or value or 0) <= 75 else 4'
+    write: '{"method": "set_natural_level" if int(props.get("natural_level") or 0) else "set_speed_level", "params": [int(value or 0)] if max_val == 100 else [{1: 1, 2: 35, 3: 74, 4: 100}.get(int(value or 0), int(value or 0) * 25)]}'
+  prop.2.5:
+    prop: natural_level
+    setter: true
+    read: '1 if int(value or 0) > 0 else 0'
+    write: '[int(props.get("natural_level") or props.get("speed_level") or 25)] if int(value or 0) == 1 else {"method": "set_speed_level", "params": [int(props.get("natural_level") or props.get("speed_level") or 25)]}'
+  prop.5.1:
+    prop: buzzer
+    setter: true
+    read: 'value in ("on", True)'
+    write: '["on" if value else "off"]'
+  prop.6.1:
+    prop: led_b
+    setter: true
+  prop.7.1:
+    prop: poweroff_time
+    setter: true
+  prop.8.1:
+    prop: temp_dec
+    read: 'round(float(value) / 10, 1)'
+  prop.8.2:
+    prop: humidity
+  prop.9.1:
+    prop: speed
+  prop.9.2:
+    prop: ac_power
+    read: 'value in ("on", True)'
+  prop.9.3:
+    prop: use_time
+  prop.9.4:
+    prop: button_pressed
+  prop.9.5:
+    prop: bat_state
+  prop.9.6:
+    prop: speed_level
+    setter: true
+    read: 'int(props.get("natural_level") or value or 0)'
+    write: '{"method": "set_natural_level" if int(props.get("natural_level") or 0) else "set_speed_level", "params": [int(value or 0)]}'
+  prop.9.7:
+    prop: led
+    setter: set_led
+    read: 'value in ("on", True)'
+    write: '["on" if value else "off"]'
+
+zhimi.fan.v3:
+  prop.2.2:
+    prop: speed_level
+    setter: true
+    read: 'int(props.get("natural_level") or value or 0) if max_val == 100 else 1 if int(props.get("natural_level") or value or 0) <= 25 else 2 if int(props.get("natural_level") or value or 0) <= 50 else 3 if int(props.get("natural_level") or value or 0) <= 75 else 4'
+    write: '{"method": "set_natural_level" if int(props.get("natural_level") or 0) else "set_speed_level", "params": [int(value or 0)] if max_val == 100 else [{1: 1, 2: 35, 3: 74, 4: 100}.get(int(value or 0), int(value or 0) * 25)]}'
+  prop.2.6:
+    prop: speed_level
+    setter: true
+    read: 'int(props.get("natural_level") or value or 0)'
+    write: '{"method": "set_natural_level" if int(props.get("natural_level") or 0) else "set_speed_level", "params": [int(value or 0)]}'
+  prop.2.5:
+    prop: natural_level
+    setter: true
+    read: '1 if int(value or 0) > 0 else 0'
+    write: '[int(props.get("natural_level") or props.get("speed_level") or 25)] if int(value or 0) == 1 else {"method": "set_speed_level", "params": [int(props.get("natural_level") or props.get("speed_level") or 25)]}'
+  prop.5.1:
+    prop: buzzer
+    setter: true
+    read: 'value in ("on", True)'
+    write: '["on" if value else "off"]'
+  prop.6.1:
+    prop: led_b
+    setter: true
+  prop.7.1:
+    prop: poweroff_time
+    setter: true
+  prop.8.1:
+    prop: temp_dec
+    read: 'round(float(value) / 10, 1)'
+  prop.8.2:
+    prop: humidity
+  prop.9.1:
+    prop: speed
+  prop.9.2:
+    prop: ac_power
+    read: 'value in ("on", True)'
+  prop.9.3:
+    prop: use_time
+  prop.9.4:
+    prop: button_pressed
+
+zhimi.fan.za1:
+  prop.2.2:
+    prop: speed_level
+    setter: true
+    read: 'int(props.get("natural_level") or value or 0) if max_val == 100 else 1 if int(props.get("natural_level") or value or 0) <= 25 else 2 if int(props.get("natural_level") or value or 0) <= 50 else 3 if int(props.get("natural_level") or value or 0) <= 75 else 4'
+    write: '{"method": "set_natural_level" if int(props.get("natural_level") or 0) else "set_speed_level", "params": [int(value or 0)] if max_val == 100 else [{1: 1, 2: 35, 3: 74, 4: 100}.get(int(value or 0), int(value or 0) * 25)]}'
+  prop.2.5:
+    prop: natural_level
+    setter: true
+    read: '1 if int(value or 0) > 0 else 2'
+    write: '[int(props.get("natural_level") or props.get("speed_level") or 25)] if int(value or 0) == 1 else {"method": "set_speed_level", "params": [int(props.get("natural_level") or props.get("speed_level") or 25)]}'
+  prop.4.1:
+    prop: buzzer
+    setter: true
+    read: 'int(value or 0) > 0'
+    write: '[2 if value else 0]'
+  prop.5.1:
+    prop: led_b
+    setter: true
+  prop.6.1:
+    prop: poweroff_time
+    setter: true
+  prop.9.1:
+    prop: speed
+  prop.9.2:
+    prop: ac_power
+    read: 'value in ("on", True)'
+  prop.9.3:
+    prop: use_time
+  prop.9.6:
+    prop: speed_level
+    setter: true
+    read: 'int(props.get("natural_level") or value or 0)'
+    write: '{"method": "set_natural_level" if int(props.get("natural_level") or 0) else "set_speed_level", "params": [int(value or 0)]}'
+
+zhimi.fan.za3:
+  prop.2.5:
+    prop: natural_level
+    setter: true
+    read: '1 if int(value or 0) > 0 else 0'
+    write: '[int(props.get("natural_level") or props.get("speed_level") or 25)] if int(value or 0) == 1 else {"method": "set_speed_level", "params": [int(props.get("natural_level") or props.get("speed_level") or 25)]}'
+  prop.2.2:
+    prop: speed_level
+    setter: true
+    read: 'int(props.get("natural_level") or value or 0) if max_val == 100 else 1 if int(props.get("natural_level") or value or 0) <= 25 else 2 if int(props.get("natural_level") or value or 0) <= 50 else 3 if int(props.get("natural_level") or value or 0) <= 75 else 4'
+    write: '{"method": "set_natural_level" if int(props.get("natural_level") or 0) else "set_speed_level", "params": [int(value or 0)] if max_val == 100 else [{1: 1, 2: 35, 3: 74, 4: 100}.get(int(value or 0), int(value or 0) * 25)]}'
+  prop.4.1:
+    prop: buzzer
+    setter: true
+    read: 'int(value or 0) > 0'
+    write: '[2 if value else 0]'
+  prop.5.1:
+    prop: led_b
+    setter: true
+  prop.6.1:
+    prop: poweroff_time
+    setter: true
+  prop.9.1:
+    prop: speed
+  prop.9.2:
+    prop: ac_power
+    read: 'value in ("on", True)'
+  prop.9.3:
+    prop: use_time
+
+zhimi.fan.za4:
+  prop.2.5:
+    prop: natural_level
+    setter: true
+    read: '1 if int(value or 0) > 0 else 0'
+    write: '[int(props.get("natural_level") or props.get("speed_level") or 25)] if int(value or 0) == 1 else {"method": "set_speed_level", "params": [int(props.get("natural_level") or props.get("speed_level") or 25)]}'
+  prop.2.2:
+    prop: speed_level
+    setter: true
+    read: 'int(props.get("natural_level") or value or 0) if max_val == 100 else 1 if int(props.get("natural_level") or value or 0) <= 25 else 2 if int(props.get("natural_level") or value or 0) <= 50 else 3 if int(props.get("natural_level") or value or 0) <= 75 else 4'
+    write: '{"method": "set_natural_level" if int(props.get("natural_level") or 0) else "set_speed_level", "params": [int(value or 0)] if max_val == 100 else [{1: 1, 2: 35, 3: 74, 4: 100}.get(int(value or 0), int(value or 0) * 25)]}'
+  prop.4.1:
+    prop: buzzer
+    setter: true
+    read: 'int(value or 0) > 0'
+    write: '[2 if value else 0]'
+  prop.5.1:
+    prop: led_b
+    setter: true
+  prop.6.1:
+    prop: poweroff_time
+    setter: true
+  prop.9.1:
+    prop: speed
+  prop.9.2:
+    prop: ac_power
+    read: 'value in ("on", True)'
+  prop.9.3:
+    prop: use_time

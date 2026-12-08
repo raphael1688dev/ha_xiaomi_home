@@ -859,14 +859,14 @@ class MIoTLan:
     @final
     async def set_prop_async(
         self, did: str, siid: int, piid: int, value: Any,
-        timeout_ms: int = 10000, props: dict = None, max_val: int = 100
+        timeout_ms: int = 10000, max_val: int = 100
     ) -> dict:
         self.__assert_service_ready()
 
         device = self._lan_devices.get(did)
         if device and device.model and device.model in MIIO_SPECS:
             return await self.__set_prop_miio_async(device, siid, piid, value,
-                                                    timeout_ms, props, max_val)
+                                                    timeout_ms, max_val)
 
         result_obj = await self.__call_api_async(
             did=did, msg={
@@ -887,6 +887,22 @@ class MIoTLan:
                 return result_obj
         raise MIoTError('Invalid result', MIoTErrorCode.CODE_INTERNAL_ERROR)
 
+    async def __get_miio_props_async(
+        self, device: _MIoTLanDevice, names: list[str], timeout_ms: int
+    ) -> dict:
+        """get_prop, one property per request; what the device answered."""
+        values: dict = {}
+        for name in names:
+            result_obj = await self.__call_api_async(
+                did=device.did, msg={
+                    'method': 'get_prop',
+                    'params': [name]
+                }, timeout_ms=timeout_ms)
+            if (result_obj and 'result' in result_obj
+                    and len(result_obj['result']) > 0):
+                values[name] = result_obj['result'][0]
+        return values
+
     async def __get_prop_miio_async(self, device: _MIoTLanDevice, siid: int,
                                     piid: int, timeout_ms: int) -> Any:
         spec = MIIO_SPECS[device.model]
@@ -899,44 +915,27 @@ class MIoTLan:
         if not prop_name:
             return None
 
-        # Call get_prop
-        result_obj = await self.__call_api_async(
-            did=device.did, msg={
-                'method': 'get_prop',
-                'params': [prop_name]
-            }, timeout_ms=timeout_ms)
-
-        if result_obj and 'result' in result_obj and len(
-                result_obj['result']) > 0:
-            val = result_obj['result'][0]
-
-            # Inverse translate the value using dict mapping if exists
-            # (In practice, Jinja templates in MIIO_TO_MIOT_SPECS mostly
-            # translate in one direction for set_prop,
-            #  for get_prop we check if 'dict' has a reverse mapping or we just
-            # return it)
-            if 'dict' in prop_cfg:
-                for k, v in prop_cfg['dict'].items():
-                    if str(v) == str(val):
-                        # Some values might be bools or ints in python but
-                        # returned as string
-                        if k.isdigit():
-                            val = int(k)
-                        else:
-                            val = k
-                        break
-
-            # Apply format cast if needed
-            if prop_cfg.get('format') == 'onoff':
-                return val in ('on', True)
-
+        values = await self.__get_miio_props_async(
+            device, [prop_name], timeout_ms)
+        if prop_name not in values:
+            return None
+        val = values[prop_name]
+        template = prop_cfg.get('template')
+        if not callable(template):
             return val
-
-        return None
+        # The device values the lambda depends on, e.g. the mode for a level
+        values.update(await self.__get_miio_props_async(
+            device, prop_cfg.get('read_deps', []), timeout_ms))
+        try:
+            return template(val, values, None)
+        except Exception as err:  # pylint: disable=broad-exception-caught
+            _LOGGER.debug('miio template failed, %s, %s, %s',
+                          device.did, prop_key, err)
+            return None
 
     async def __set_prop_miio_async(
         self, device: _MIoTLanDevice, siid: int, piid: int, value: Any,
-        timeout_ms: int, props: dict = None, max_val: int = 100
+        timeout_ms: int, max_val: Optional[int]
     ) -> dict:
         spec = MIIO_SPECS[device.model]
         prop_key = f"prop.{siid}.{piid}"
@@ -954,29 +953,26 @@ class MIoTLan:
                                       str) else f"set_{prop_cfg.get('prop')}"
         params = [value]
 
-        # Apply forward mapping
-        if 'dict' in prop_cfg and str(value) in prop_cfg['dict']:
-            params = [prop_cfg['dict'][str(value)]]
-
-        if 'set_template' in prop_cfg and callable(prop_cfg['set_template']):
+        set_template = prop_cfg.get('set_template')
+        if callable(set_template):
+            # Fresh device values: the command depends on the current mode
+            deps = prop_cfg.get('write_deps', [])
+            props = await self.__get_miio_props_async(device, deps, timeout_ms)
+            if len(props) < len(deps):
+                raise MIoTError('Read before write failed',
+                                MIoTErrorCode.CODE_UNAVAILABLE)
             try:
-                # set_template is our Python lambda!
-                # Signature: lambda value, props, max_val
-                new_params = prop_cfg['set_template'](value, props or {},
-                                                      max_val)
-                if isinstance(new_params, dict) and 'method' in new_params:
-                    method = new_params.get('method', method)
-                    params = new_params.get('params', params)
-                elif isinstance(new_params, list):
-                    params = new_params
-                else:
-                    params = [new_params]
+                new_params = set_template(value, props, max_val)
             except Exception as err:  # pylint: disable=broad-exception-caught
-                _LOGGER.exception(
-                    "Failed to execute set_template lambda for %s %s: %s",
-                    device.did, prop_key, err)
-        elif prop_cfg.get('format') == 'onoff':
-            params = ["on" if value else "off"]
+                raise MIoTError(f'Invalid value, {err}',
+                                MIoTErrorCode.CODE_INVALID_PARAMS) from err
+            if isinstance(new_params, dict) and 'method' in new_params:
+                method = new_params.get('method', method)
+                params = new_params.get('params', params)
+            elif isinstance(new_params, list):
+                params = new_params
+            else:
+                params = [new_params]
 
         result_obj = await self.__call_api_async(
             did=device.did, msg={

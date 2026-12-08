@@ -857,7 +857,7 @@ class MIoTClient:
 
     async def set_prop_async(
         self, did: str, siid: int, piid: int, value: Any,
-        props: dict = None, max_val: int = 100
+        max_val: int = 100
     ) -> bool:
         if did not in self._device_list_cache:
             raise MIoTClientError(f'did not exist, {did}')
@@ -880,9 +880,7 @@ class MIoTClient:
                     result = await mips.set_prop_async(did=did,
                                                        siid=siid,
                                                        piid=piid,
-                                                       value=value,
-                                                       props=props,
-                                                       max_val=max_val)
+                                                       value=value)
                     _LOGGER.debug(
                         'gateway set prop, %s.%d.%d, %s -> %s',
                         did, siid, piid, value, result)
@@ -903,7 +901,7 @@ class MIoTClient:
                 try:
                     result = await self._miot_lan.set_prop_async(
                         did=did, siid=siid, piid=piid, value=value,
-                        props=props, max_val=max_val)
+                        max_val=max_val)
                 except MIoTError as err:
                     raise MIoTClientError(str(err)) from err
                 _LOGGER.debug(
