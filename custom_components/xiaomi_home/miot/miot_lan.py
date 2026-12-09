@@ -27,8 +27,10 @@ from .common import (
 
 try:
     from .miio_specs import MIIO_SPECS
-except ImportError:
+except (ImportError, SyntaxError) as err:
     MIIO_SPECS = {}
+    logging.getLogger(__name__).error(
+        'import miio_specs failed, MIIO support is disabled: %s', err)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -449,6 +451,11 @@ class MIoTLan:
 
     _lan_state_sub_map: dict[str, Callable[[bool], Coroutine]]
     _lan_ctrl_vote_map: dict[str, bool]
+    # Per client: whether it has MIIO-spec devices (OR-ed)
+    _miio_required_map: dict[str, bool]
+    # Internal loop: behind a central hub gateway only MIIO-spec
+    # devices are served
+    _miio_only: bool
 
     _profile_models: dict[str, dict]
 
@@ -510,6 +517,8 @@ class MIoTLan:
 
         self._lan_state_sub_map = {}
         self._lan_ctrl_vote_map = {}
+        self._miio_required_map = {}
+        self._miio_only = False
 
         self._ignore_mips_service = ignore_mips_service
         self._init_lock = asyncio.Lock()
@@ -550,6 +559,26 @@ class MIoTLan:
         self._ignore_mips_service = ignore
         if self._ignore_mips_service and not self._init_done:
             self._main_loop.create_task(self.init_async())
+        elif self._ignore_mips_service:
+            # Gateways are ignored from now on: the layer serves every device
+            self._internal_loop.call_soon_threadsafe(
+                self.__set_miio_only, False)
+
+    @property
+    def _gateway_visible(self) -> bool:
+        return (not self._ignore_mips_service
+                and len(self._mips_service.get_services()) > 0)
+
+    async def set_miio_required_async(self, key: str, required: bool) -> None:
+        """Report whether a client has MIIO-spec devices. Behind a central
+        hub gateway the layer runs while any client has them."""
+        if self._miio_required_map.get(key, False) == required:
+            return
+        self._miio_required_map[key] = required
+        if any(self._miio_required_map.values()):
+            await self.init_async()
+        elif self._gateway_visible:
+            await self.deinit_async()
 
     async def init_async(self) -> None:
         # Avoid race condition
@@ -563,8 +592,10 @@ class MIoTLan:
             if not any(self._lan_ctrl_vote_map.values()):
                 _LOGGER.info('no vote for lan ctrl')
                 return
-            if not self._ignore_mips_service and len(
-                    self._mips_service.get_services()) > 0:
+            # Behind a central gateway the layer serves only MIIO-spec
+            # devices, so it starts only while a client has them
+            miio_only = self._gateway_visible
+            if miio_only and not any(self._miio_required_map.values()):
                 _LOGGER.info(
                     'central hub gateway service exist, skipping lan init')
                 return
@@ -588,6 +619,7 @@ class MIoTLan:
             self._thread = threading.Thread(target=self.__internal_loop_thread)
             self._thread.name = 'miot_lan'
             self._thread.daemon = True
+            self._miio_only = miio_only
             self._thread.start()
             self._init_done = True
             for handler in list(self._lan_state_sub_map.values()):
@@ -827,14 +859,14 @@ class MIoTLan:
     @final
     async def set_prop_async(
         self, did: str, siid: int, piid: int, value: Any,
-        timeout_ms: int = 10000, props: dict = None, max_val: int = 100
+        timeout_ms: int = 10000, max_val: int = 100
     ) -> dict:
         self.__assert_service_ready()
 
         device = self._lan_devices.get(did)
         if device and device.model and device.model in MIIO_SPECS:
             return await self.__set_prop_miio_async(device, siid, piid, value,
-                                                    timeout_ms, props, max_val)
+                                                    timeout_ms, max_val)
 
         result_obj = await self.__call_api_async(
             did=did, msg={
@@ -855,6 +887,22 @@ class MIoTLan:
                 return result_obj
         raise MIoTError('Invalid result', MIoTErrorCode.CODE_INTERNAL_ERROR)
 
+    async def __get_miio_props_async(
+        self, device: _MIoTLanDevice, names: list[str], timeout_ms: int
+    ) -> dict:
+        """get_prop, one property per request; what the device answered."""
+        values: dict = {}
+        for name in names:
+            result_obj = await self.__call_api_async(
+                did=device.did, msg={
+                    'method': 'get_prop',
+                    'params': [name]
+                }, timeout_ms=timeout_ms)
+            if (result_obj and 'result' in result_obj
+                    and len(result_obj['result']) > 0):
+                values[name] = result_obj['result'][0]
+        return values
+
     async def __get_prop_miio_async(self, device: _MIoTLanDevice, siid: int,
                                     piid: int, timeout_ms: int) -> Any:
         spec = MIIO_SPECS[device.model]
@@ -867,44 +915,27 @@ class MIoTLan:
         if not prop_name:
             return None
 
-        # Call get_prop
-        result_obj = await self.__call_api_async(
-            did=device.did, msg={
-                'method': 'get_prop',
-                'params': [prop_name]
-            }, timeout_ms=timeout_ms)
-
-        if result_obj and 'result' in result_obj and len(
-                result_obj['result']) > 0:
-            val = result_obj['result'][0]
-
-            # Inverse translate the value using dict mapping if exists
-            # (In practice, Jinja templates in MIIO_TO_MIOT_SPECS mostly
-            # translate in one direction for set_prop,
-            #  for get_prop we check if 'dict' has a reverse mapping or we just
-            # return it)
-            if 'dict' in prop_cfg:
-                for k, v in prop_cfg['dict'].items():
-                    if str(v) == str(val):
-                        # Some values might be bools or ints in python but
-                        # returned as string
-                        if k.isdigit():
-                            val = int(k)
-                        else:
-                            val = k
-                        break
-
-            # Apply format cast if needed
-            if prop_cfg.get('format') == 'onoff':
-                return val in ('on', True)
-
+        values = await self.__get_miio_props_async(
+            device, [prop_name], timeout_ms)
+        if prop_name not in values:
+            return None
+        val = values[prop_name]
+        template = prop_cfg.get('template')
+        if not callable(template):
             return val
-
-        return None
+        # The device values the lambda depends on, e.g. the mode for a level
+        values.update(await self.__get_miio_props_async(
+            device, prop_cfg.get('read_deps', []), timeout_ms))
+        try:
+            return template(val, values, None)
+        except Exception as err:  # pylint: disable=broad-exception-caught
+            _LOGGER.debug('miio template failed, %s, %s, %s',
+                          device.did, prop_key, err)
+            return None
 
     async def __set_prop_miio_async(
         self, device: _MIoTLanDevice, siid: int, piid: int, value: Any,
-        timeout_ms: int, props: dict = None, max_val: int = 100
+        timeout_ms: int, max_val: Optional[int]
     ) -> dict:
         spec = MIIO_SPECS[device.model]
         prop_key = f"prop.{siid}.{piid}"
@@ -922,29 +953,26 @@ class MIoTLan:
                                       str) else f"set_{prop_cfg.get('prop')}"
         params = [value]
 
-        # Apply forward mapping
-        if 'dict' in prop_cfg and str(value) in prop_cfg['dict']:
-            params = [prop_cfg['dict'][str(value)]]
-
-        if 'set_template' in prop_cfg and callable(prop_cfg['set_template']):
+        set_template = prop_cfg.get('set_template')
+        if callable(set_template):
+            # Fresh device values: the command depends on the current mode
+            deps = prop_cfg.get('write_deps', [])
+            props = await self.__get_miio_props_async(device, deps, timeout_ms)
+            if len(props) < len(deps):
+                raise MIoTError('Read before write failed',
+                                MIoTErrorCode.CODE_UNAVAILABLE)
             try:
-                # set_template is our Python lambda!
-                # Signature: lambda value, props, max_val
-                new_params = prop_cfg['set_template'](value, props or {},
-                                                      max_val)
-                if isinstance(new_params, dict) and 'method' in new_params:
-                    method = new_params.get('method', method)
-                    params = new_params.get('params', params)
-                elif isinstance(new_params, list):
-                    params = new_params
-                else:
-                    params = [new_params]
+                new_params = set_template(value, props, max_val)
             except Exception as err:  # pylint: disable=broad-exception-caught
-                _LOGGER.exception(
-                    "Failed to execute set_template lambda for %s %s: %s",
-                    device.did, prop_key, err)
-        elif prop_cfg.get('format') == 'onoff':
-            params = ["on" if value else "off"]
+                raise MIoTError(f'Invalid value, {err}',
+                                MIoTErrorCode.CODE_INVALID_PARAMS) from err
+            if isinstance(new_params, dict) and 'method' in new_params:
+                method = new_params.get('method', method)
+                params = new_params.get('params', params)
+            elif isinstance(new_params, list):
+                params = new_params
+            else:
+                params = [new_params]
 
         result_obj = await self.__call_api_async(
             did=device.did, msg={
@@ -954,6 +982,12 @@ class MIoTLan:
 
         if result_obj and 'result' in result_obj:
             return {'did': device.did, 'siid': siid, 'piid': piid, 'code': 0}
+
+        # A miIO error nests its code in 'error': return code and message
+        error = result_obj.get('error') if result_obj else None
+        if isinstance(error, dict) and 'code' in error:
+            return {'code': error['code'],
+                    'message': error.get('message', 'device error')}
 
         if result_obj and 'code' in result_obj:
             return result_obj
@@ -1062,8 +1096,15 @@ class MIoTLan:
             return
 
         if len(self._mips_service.get_services()) > 0:
-            _LOGGER.info('find central service, deinit miot lan')
-            await self.deinit_async()
+            if not any(self._miio_required_map.values()):
+                _LOGGER.info('find central service, deinit miot lan')
+                await self.deinit_async()
+            else:
+                await self.init_async()
+                if self._init_done:
+                    # Keep the layer for the MIIO-spec devices only
+                    self._internal_loop.call_soon_threadsafe(
+                        self.__set_miio_only, True)
         else:
             _LOGGER.info('no central service, init miot lan')
             await self.init_async()
@@ -1212,6 +1253,24 @@ class MIoTLan:
         data.handler(
             dev_list, data.handler_ctx)
 
+    def __set_miio_only(self, miio_only: bool) -> None:
+        lifted = self._miio_only and not miio_only
+        self._miio_only = miio_only
+        if lifted:
+            # Clients offer again the devices the narrowed layer skipped
+            for handler in list(self._lan_state_sub_map.values()):
+                asyncio.run_coroutine_threadsafe(handler(True), self._main_loop)
+        if not miio_only:
+            return
+        for did, device in list(self._lan_devices.items()):
+            if device.model in MIIO_SPECS:
+                continue
+            # The gateway takes it over: tell the clients it left the LAN
+            if device.online:
+                self.broadcast_device_state(
+                    did=did, state={'online': False, 'push_available': False})
+            self._lan_devices.pop(did).on_delete()
+
     def __update_devices(self, devices: dict[str, dict]) -> None:
         for did, info in devices.items():
             # did MUST be digit(UINT64)
@@ -1220,6 +1279,9 @@ class MIoTLan:
                 continue
 
             model = info.get('model')
+            if self._miio_only and model not in MIIO_SPECS:
+                # Behind a central hub gateway the gateway serves it
+                continue
 
             if model in MIIO_SPECS:
                 _LOGGER.info('model supports miio native transpilation, %s, %s',

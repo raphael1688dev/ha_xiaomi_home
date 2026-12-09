@@ -1,7 +1,7 @@
 """Property refresh through the central hub gateway and LAN control."""
 import asyncio
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Optional
 
 from .const import PROP_MSG_POLLED
 
@@ -26,7 +26,20 @@ class MIoTLanManager:
         if device_gw and self.client.mips_local.get(
                 device_gw.get('group_id'), None):
             return True
-        return did in self.client.device_list_lan
+        return self.__lan_reads(did)
+
+    def __lan_reads(self, did: str) -> bool:
+        """With a gateway, the LAN reader takes only MIIO devices."""
+        if did not in self.client.device_list_lan:
+            return False
+        return not self.client.mips_local or self.client.is_miio_device(did)
+
+    @staticmethod
+    def __prop_ids(params) -> Optional[tuple]:
+        """siid and piid of a queue entry; None when it has none."""
+        if isinstance(params, dict) and 'siid' in params and 'piid' in params:
+            return params['siid'], params['piid']
+        return None
 
     async def refresh_props_from_lan(self) -> bool:
         if not self.client.miot_lan.init_done:
@@ -38,7 +51,14 @@ class MIoTLanManager:
             did = key.split('|')[0]
             if any(k.startswith(f'{did}|') for k in task_keys):
                 continue
-            if did not in self.client.device_list_lan:
+            if not self.__lan_reads(did):
+                continue
+            ids = self.__prop_ids(self.client.refresh_props_list[key])
+            if (
+                ids and self.client.is_miio_device(did)
+                and not self.client.is_miio_lan_prop(did, *ids)
+            ):
+                # Not in the MIIO table or LAN down: gateway or cloud reads it
                 continue
             params = self.client.refresh_props_list.pop(key)
             if not isinstance(params, dict) or not all(
@@ -101,6 +121,14 @@ class MIoTLanManager:
             mips_gw = self.client.mips_local.get(device_gw['group_id'], None)
             if not mips_gw:
                 _LOGGER.error('mips gateway not exist, %s', key)
+                continue
+            ids = self.__prop_ids(self.client.refresh_props_list[key])
+            if ids and (
+                self.client.is_miio_lan_first(did, *ids)
+                or (key in self.client.refresh_props_cloud_missed
+                    and self.client.is_miio_lan_prop(did, *ids))
+            ):
+                # Local polling or a cloud miss: the gateway yields to the LAN
                 continue
             params = self.client.refresh_props_list.pop(key)
             if not isinstance(params, dict) or not all(

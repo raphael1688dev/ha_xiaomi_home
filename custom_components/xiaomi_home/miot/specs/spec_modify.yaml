@@ -154,6 +154,19 @@ urn:miot-spec-v2:device:air-fresh:0000A012:daikin-k33:1:
     access:
     - read
     - notify
+urn:miot-spec-v2:device:air-fresh:0000A012:zhimi-va2:2:
+  prop.3.104:
+    unit: hours
+    expr: (src_value/3600)
+urn:miot-spec-v2:device:air-fresh:0000A012:zhimi-va4:2:
+  prop.3.3:
+    value-range:
+    - -40
+    - 125
+    - 0.1
+  prop.3.104:
+    unit: hours
+    expr: (src_value/3600)
 urn:miot-spec-v2:device:air-monitor:0000A008:cgllc-cgd1st:1:
   prop.3.7:
     value-range:
@@ -324,6 +337,20 @@ urn:miot-spec-v2:device:electronic-valve:0000A0A7:ykcn-cbcs:1:0000C833:
     expr: round(src_value/10, 1)
   prop.4.1:
     unit: kW
+urn:miot-spec-v2:device:fan:0000A005:dmaker-p10:2:
+  prop.2.2:
+    name: fan-level-a
+  prop.2.10:
+    name: fan-level
+urn:miot-spec-v2:device:fan:0000A005:dmaker-p11:1:
+  prop.2.2:
+    name: fan-level-a
+  prop.2.6:
+    name: fan-level
+    access:
+    - read
+    - write
+    - notify
 urn:miot-spec-v2:device:fan:0000A005:dmaker-p33:1:
   prop.2.2:
     name: fan-level-a
@@ -336,6 +363,11 @@ urn:miot-spec-v2:device:fan:0000A005:dmaker-p33:1:
 urn:miot-spec-v2:device:fan:0000A005:dmaker-p5:1:
   prop.2.4:
     name: fan-level-a
+urn:miot-spec-v2:device:fan:0000A005:dmaker-p9:2:
+  prop.2.2:
+    name: fan-level-a
+  prop.2.11:
+    name: fan-level
 urn:miot-spec-v2:device:fan:0000A005:rw02-rw001:1:0000D062:
   prop.2.4:
     name: fan-level-a
@@ -361,6 +393,9 @@ urn:miot-spec-v2:device:fan:0000A005:zhimi-sa1:3:
   prop.2.2:
     name: fan-level-a
 urn:miot-spec-v2:device:fan:0000A005:zhimi-v3:3:
+  prop.2.2:
+    name: fan-level-a
+urn:miot-spec-v2:device:fan:0000A005:zhimi-za3:3:
   prop.2.2:
     name: fan-level-a
 urn:miot-spec-v2:device:fan:0000A005:zhimi-za4:3:
