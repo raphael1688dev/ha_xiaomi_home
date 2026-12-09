@@ -1,5 +1,5 @@
 # CHANGELOG
-## Unreleased
+## v0.5.33 (Mod)
 ### Fixed
 - The connection to a central hub gateway comes back after the gateway's certificate for Home Assistant is renewed. The integration renews that certificate a few days before it expires and stores the new one, but the gateway connection kept using the certificate loaded at start. Once the old one expired, the next time the connection dropped, every reconnect was refused with "certificate expired", and the devices behind the gateway used the cloud until the integration was reloaded or Home Assistant restarted. The renewed certificate is now used at the next reconnect. Reported in XiaoMi/ha_xiaomi_home#1680 and XiaoMi/ha_xiaomi_home#1791.
 

@@ -176,7 +176,10 @@ Report problems in the [issue tracker](https://github.com/raphael1688dev/ha_xiao
 
 The most recent releases are listed below. Older versions are in the [CHANGELOG](./CHANGELOG.md) and on the [Releases](https://github.com/raphael1688dev/ha_xiaomi_home/releases) page.
 
-### Version 20261208r65 (v0.5.32 Mod) — Latest
+### Version 20261209r66 (v0.5.33 Mod) — Latest
+- **Gateway Reconnects After Certificate Renewal**: The connection to a central hub gateway comes back after the integration renews its certificate. It kept using the certificate loaded at start, so once that one expired, every reconnect was refused with "certificate expired" until the integration was reloaded.
+
+### Version 20261208r65 (v0.5.32 Mod)
 - **Cloud Events Keep Coming**: Devices that report through the Xiaomi cloud, such as gateway sub-devices, keep sending events after the cloud connection drops, and the connection no longer drops right after connecting in homes with many devices. Contributed by @BluerexLi.
 
 ### Version 20261207r64 (v0.5.31 Mod)
