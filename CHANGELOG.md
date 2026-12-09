@@ -1,8 +1,4 @@
 # CHANGELOG
-## Unreleased
-### Added
-- The Xiaomi smart fish tank M200 (`xiaomi.fishbowl.m200`) gets its feeder and water temperature alert even while **Hide non-standard created entities** is on. Xiaomi defines them only as non-standard functions, so that option hid them. Eight entities are added: the feeder status, the feedings today, the feeding protection switch, the feeding result event, and the water temperature alert switch, minimum, maximum (in °C) and event. Their names start with `*`, like other non-standard entities. The tank's other non-standard functions, such as custom light editing, stay hidden while the option is on.
-
 ## v0.5.32 (Mod)
 ### Fixed
 - Devices that report through the Xiaomi cloud keep sending their events and changes after the cloud connection drops. When the connection to the cloud broker was lost while the integration subscribed to its devices, the subscriptions could stop for good: gateway sub-devices such as motion sensors sent no events until the entry was reloaded, and the log filled with "retry mips sub internal" errors. The integration now reconnects in that case and keeps trying a subscription that fails instead of giving it up, logging it once. Contributed by @BluerexLi (raphael1688dev/ha_xiaomi_home#6).

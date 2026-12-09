@@ -64,18 +64,6 @@ LAN_FIRST_MODELS: frozenset[str] = frozenset({
     'xiaomi.fishbowl.m200',
 })
 
-# Non-standard (vendor namespace) properties and events that are still
-# created while "Hide non-standard created entities" is on, keyed by model.
-# Codes follow spec_modify.yaml: prop.<siid>.<piid>, event.<siid>.<eiid>.
-SHOWN_NON_STANDARD: MappingProxyType[str, frozenset[str]] = MappingProxyType({
-    # Feeder status, feedings today, feeding protection and the feeding
-    # result; the water temperature alert switch, limits and event
-    'xiaomi.fishbowl.m200': frozenset({
-        'prop.5.1', 'prop.5.2', 'prop.5.8', 'event.5.1',
-        'prop.13.2', 'prop.13.3', 'prop.13.4', 'event.13.1',
-    }),
-})
-
 DEFAULT_CLOUD_SERVER: str = 'cn'
 
 # Use MappingProxyType to enforce read-only dictionary, preventing runtime

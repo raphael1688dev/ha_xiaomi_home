@@ -366,11 +366,6 @@ urn:miot-spec-v2:device:fan:0000A005:zhimi-v3:3:
 urn:miot-spec-v2:device:fan:0000A005:zhimi-za4:3:
   prop.2.2:
     name: fan-level-a
-urn:miot-spec-v2:device:fish-tank:0000A0A2:xiaomi-m200:2:
-  prop.13.3:
-    unit: celsius
-  prop.13.4:
-    unit: celsius
 urn:miot-spec-v2:device:gateway:0000A019:lumi-mcn001:1:
   prop.2.1:
     access:

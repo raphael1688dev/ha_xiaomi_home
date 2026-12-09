@@ -25,7 +25,7 @@ from .miot.miot_spec import (
     MIoTSpecInstance, MIoTSpecParser, MIoTSpecService)
 from .miot.const import (
     DEFAULT_INTEGRATION_LANGUAGE, DOMAIN, INTEGRATION_LANGUAGES,
-    SHOWN_NON_STANDARD, SUPPORTED_PLATFORMS)
+    SUPPORTED_PLATFORMS)
 from .miot.miot_error import MIoTOauthError
 from .miot.miot_device import MIoTDevice
 from .miot.miot_client import MIoTClient, get_miot_instance_async
@@ -43,21 +43,6 @@ async def async_setup(hass: HomeAssistant, hass_config: dict) -> bool:
     hass.data[DOMAIN].setdefault('miot_clients', {})
     MIoTHttp.set_shared_session(async_get_clientsession(hass))
     return True
-
-
-def _hides_non_standard(model: str, item_type: str, spec_item) -> bool:
-    """Whether "Hide non-standard created entities" drops this item.
-
-    Non-standard items are hidden, except the properties and events of
-    their model listed in SHOWN_NON_STANDARD.
-    """
-    if not spec_item.proprietary:
-        return False
-    if item_type not in ('property', 'event'):
-        return True
-    kind = 'prop' if item_type == 'property' else 'event'
-    code = f'{kind}.{spec_item.service.iid}.{spec_item.iid}'
-    return code not in SHOWN_NON_STANDARD.get(model, frozenset())
 
 
 def _is_legacy_entity_id(
@@ -334,8 +319,7 @@ async def async_setup_entry(
             def _filter_platform(platform_dict: dict,
                                  item_type: str,
                                  uid_gen_func,
-                                 has_description=False,
-                                 model: str = info.get('model', '')):
+                                 has_description=False):
                 if platform not in platform_dict:
                     return
                 kept_items = []
@@ -347,8 +331,7 @@ async def async_setup_entry(
                         continue
                     if spec_item.need_filter or (
                             miot_client.hide_non_standard_entities and
-                            _hides_non_standard(model, item_type,
-                                                spec_item)):
+                            spec_item.proprietary):
                         uids_to_remove = []
                         if has_description:
                             uids_to_remove.append(

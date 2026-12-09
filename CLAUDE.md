@@ -211,7 +211,6 @@ LAN control translates MIoT property writes into MIIO commands in Python, but on
 ### 3. Behavior that fixes depend on
 - Local-mode property polling asks the central hub gateway before LAN, except for `LAN_FIRST_MODELS`.
 - `remove_device_async` also removes the device from memory, so a deleted device does not come back.
-- "Hide non-standard created entities" hides proprietary (vendor namespace) properties, events and actions, except the properties and events listed per model in `SHOWN_NON_STANDARD` (`miot/const.py`, `_hides_non_standard` in `__init__.py`); give listed items English names in `multi_lang.json`.
 - `miot_device.py` rejects malformed optional services.
 - `light.py` keeps modes and brightness levels in one `_effect_map`, so neither overwrites the other.
 - `fan.py` uses the `_is_turning_on` flag, so concurrent commands do not send power-on twice.
