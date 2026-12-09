@@ -1,4 +1,8 @@
 # CHANGELOG
+## Unreleased
+### Fixed
+- The connection to a central hub gateway comes back after the gateway's certificate for Home Assistant is renewed. The integration renews that certificate a few days before it expires and stores the new one, but the gateway connection kept using the certificate loaded at start. Once the old one expired, the next time the connection dropped, every reconnect was refused with "certificate expired", and the devices behind the gateway used the cloud until the integration was reloaded or Home Assistant restarted. The renewed certificate is now used at the next reconnect. Reported in XiaoMi/ha_xiaomi_home#1680 and XiaoMi/ha_xiaomi_home#1791.
+
 ## v0.5.32 (Mod)
 ### Fixed
 - Devices that report through the Xiaomi cloud keep sending their events and changes after the cloud connection drops. When the connection to the cloud broker was lost while the integration subscribed to its devices, the subscriptions could stop for good: gateway sub-devices such as motion sensors sent no events until the entry was reloaded, and the log filled with "retry mips sub internal" errors. The integration now reconnects in that case and keeps trying a subscription that fails instead of giving it up, logging it once. Contributed by @BluerexLi (raphael1688dev/ha_xiaomi_home#6).

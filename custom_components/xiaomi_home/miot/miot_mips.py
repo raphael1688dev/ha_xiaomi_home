@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+import os
 import random
 import re
 import socket
@@ -277,6 +278,12 @@ class _MipsClient(ABC):
     _ca_file: Optional[str]
     _cert_file: Optional[str]
     _key_file: Optional[str]
+    # Built here, not by paho's tls_set(), so the client certificate can be
+    # loaded again: the stored one is renewed before it expires, and paho
+    # reuses its context on every reconnect
+    _ssl_context: Optional[ssl.SSLContext]
+    # (mtime_ns, size, inode) of the certificate and key files last loaded
+    _client_cert_stat: Optional[tuple]
 
     _mqtt_logger: Optional[logging.Logger]
     _mqtt: Optional[Client]
@@ -325,6 +332,8 @@ class _MipsClient(ABC):
         self._ca_file = ca_file
         self._cert_file = cert_file
         self._key_file = key_file
+        self._ssl_context = None
+        self._client_cert_stat = None
 
         self._mqtt_logger = None
         self._mqtt_fd = -1
@@ -712,11 +721,12 @@ class _MipsClient(ABC):
             and self._cert_file
             and self._key_file
         ):
-            self._mqtt.tls_set(
-                tls_version=ssl.PROTOCOL_TLS_CLIENT,
-                ca_certs=self._ca_file,
-                certfile=self._cert_file,
-                keyfile=self._key_file)
+            # Same settings as tls_set(PROTOCOL_TLS_CLIENT, ca, cert, key)
+            self._ssl_context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+            self._ssl_context.verify_mode = ssl.CERT_REQUIRED
+            self._ssl_context.load_verify_locations(self._ca_file)
+            self.__load_client_cert()
+            self._mqtt.tls_set_context(self._ssl_context)
             self._mqtt.tls_insecure_set(True)
         else:
             self._mqtt.tls_set(tls_version=ssl.PROTOCOL_TLS_CLIENT)
@@ -928,6 +938,31 @@ class _MipsClient(ABC):
             self._mips_sub_pending_timer = self._internal_loop.call_later(
                 interval, self.__mips_sub_internal_pending_handler, None)
 
+    def __client_cert_files_stat(self) -> tuple:
+        result = []
+        for path in (self._cert_file, self._key_file):
+            st = os.stat(path)
+            result.append((st.st_mtime_ns, st.st_size, st.st_ino))
+        return tuple(result)
+
+    def __load_client_cert(self) -> None:
+        """Load the client certificate and key into the TLS context.
+
+        Called at start and before each connect attempt; loads again only
+        when the files changed. A renewed certificate used to reach the
+        context only on a reload of the integration, so once the old one
+        expired, every reconnect got a "certificate expired" alert.
+        """
+        if not self._ssl_context or not self._cert_file or not self._key_file:
+            return
+        cert_stat = self.__client_cert_files_stat()
+        if cert_stat == self._client_cert_stat:
+            return
+        self._ssl_context.load_cert_chain(self._cert_file, self._key_file)
+        if self._client_cert_stat is not None:
+            self.log_info('client certificate changed, loaded again')
+        self._client_cert_stat = cert_stat
+
     def __mips_connect(self) -> None:
         if not self._mqtt:
             _LOGGER.error('__mips_connect, but mqtt is None')
@@ -944,6 +979,9 @@ class _MipsClient(ABC):
                 self._internal_loop.remove_reader(self._mqtt_fd)
                 self._internal_loop.remove_writer(self._mqtt_fd)
                 self._mqtt_fd = -1
+            # The stored certificate may have been renewed since the last
+            # attempt (ssl.SSLError and file errors are OSErrors)
+            self.__load_client_cert()
             result = self._mqtt.connect(
                 host=self._host, port=self._port,
                 clean_start=True, keepalive=MIHOME_MQTT_KEEPALIVE)
