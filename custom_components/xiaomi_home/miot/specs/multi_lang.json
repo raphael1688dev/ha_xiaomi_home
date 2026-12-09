@@ -5,6 +5,20 @@
       "service:003:property:001:valuelist:001": "Dry"
     }
   },
+  "urn:miot-spec-v2:device:fish-tank:0000A0A2:xiaomi-m200": {
+    "en": {
+      "service:005": "Feeder",
+      "service:005:event:001": "Result",
+      "service:005:property:001": "Status",
+      "service:005:property:002": "Feedings Today",
+      "service:005:property:008": "Protection",
+      "service:013": "Water Temperature Alert",
+      "service:013:event:001": "Triggered",
+      "service:013:property:002": "Switch",
+      "service:013:property:003": "Minimum",
+      "service:013:property:004": "Maximum"
+    }
+  },
   "urn:miot-spec-v2:device:gateway:0000A019:xiaomi-hub1": {
     "en": {
       "service:001": "Device Information",
