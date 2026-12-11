@@ -2,7 +2,7 @@
 # pylint: disable=protected-access
 from types import SimpleNamespace
 from typing import Optional
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.exceptions import HomeAssistantError
@@ -205,8 +205,12 @@ def _bath_heater(*items) -> tuple[PtcBathHeater, MIoTSpecProperty]:
 def test_bath_heater_without_off_mode_can_be_added() -> None:
     """hvac_modes was never set without an off/idle item: AttributeError on
     the first state write, so the entity was not added."""
-    heater, mode = _bath_heater((1, "heat"), (2, "ventilate"))
+    with patch("custom_components.xiaomi_home.climate._LOGGER") as logger:
+        heater, mode = _bath_heater((1, "heat"), (2, "ventilate"))
     assert heater.hvac_modes == [HVACMode.AUTO]
+    # A stale cached spec is the usual cause: the log says how to fix it
+    assert "Update entity conversion rules" in (
+        logger.warning.call_args.args[0])
     heater._prop_value_map = {mode: 2}
     assert heater.hvac_mode == HVACMode.AUTO
     assert "hvac_modes" in heater.capability_attributes

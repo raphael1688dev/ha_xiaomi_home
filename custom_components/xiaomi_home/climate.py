@@ -714,7 +714,14 @@ class PtcBathHeater(FeatureTargetTemperature, FeatureTemperature,
                     }
                     self._attr_hvac_modes = [HVACMode.AUTO, HVACMode.OFF]
                 else:
-                    _LOGGER.error('no idle mode, %s', self.entity_id)
+                    # Seen with a spec cached by an older version, whose
+                    # mode list lost the off item (XiaoMi/ha_xiaomi_home
+                    # issue 1894); converting the spec again restores it
+                    _LOGGER.warning(
+                        '%s has no off or idle mode, so it cannot be turned '
+                        'off from Home Assistant. If the device has an off '
+                        'mode, select Update entity conversion rules in the '
+                        'integration options', self.entity_id)
         # preset modes
         self._init_preset_modes('ptc-bath-heater', 'mode')
 
