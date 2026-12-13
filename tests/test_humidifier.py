@@ -12,7 +12,6 @@ from .test_ha_compliance import _mock_miot_device, _mock_service_entity_data
 
 def _humidifier(target_prop) -> Humidifier:
     miot_device = _mock_miot_device()
-    miot_device.props_cache = {}
     miot_device.miot_client.set_prop_async = AsyncMock(return_value=True)
     entity = Humidifier(
         miot_device=miot_device,

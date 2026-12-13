@@ -31,9 +31,13 @@ class MIoTCloudManager:
         # Properties the cloud did not return before wait for the gateway
         # or LAN instead of being asked for again
         missed = self.client.refresh_props_cloud_missed
+        # Local polling: the cloud yields MIIO device properties to the LAN
         request_items = dict(islice(
             ((key, val) for key, val in self.client.refresh_props_list.items()
-             if key not in missed), patch_len))
+             if key not in missed and not (
+                 isinstance(val, dict) and self.client.is_miio_lan_first(
+                     val.get('did'), val.get('siid'), val.get('piid')))),
+            patch_len))
         for k in request_items:
             del self.client.refresh_props_list[k]
 

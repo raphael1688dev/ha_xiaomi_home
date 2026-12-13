@@ -262,8 +262,6 @@ class Fan(MIoTServiceEntity, FanEntity):
                     self.entity_id, err)
         await self.set_property_async(prop=self._prop_on, value=True)
         self._prop_value_map[self._prop_on] = True
-        if hasattr(self.miot_device, 'props_cache'):
-            self.miot_device.props_cache[self._prop_on.name] = True
         if level is not None:
             await self.set_property_async(
                 prop=self._prop_fan_level, value=level)

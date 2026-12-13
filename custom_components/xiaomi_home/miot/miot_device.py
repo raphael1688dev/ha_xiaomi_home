@@ -417,7 +417,6 @@ class MIoTDevice:
     ) -> None:
         self.miot_client = miot_client
         self.spec_instance = spec_instance
-        self.props_cache: dict[str, Any] = {}
 
         self._online = device_info.get('online', False)
         self._did = device_info['did']
@@ -1281,19 +1280,13 @@ class MIoTServiceEntity(Entity):
                 f'set property failed, not writable, '
                 f'{self.name}, {prop.name}')
         try:
-            # Build props dictionary for native python MIIO execution
-            props_dict = {
-                k: v for k, v in self.miot_device.props_cache.items()
-                if v is not None
-            }
-
-            max_val = 100
+            max_val = None
             if prop.value_range:
                 max_val = prop.value_range.max_
 
             await self.miot_device.miot_client.set_prop_async(
                 did=self.miot_device.did, siid=prop.service.iid,
-                piid=prop.iid, value=value, props=props_dict, max_val=max_val)
+                piid=prop.iid, value=value, max_val=max_val)
         except MIoTClientError as e:
             raise HomeAssistantError(
                 f'{e}, {self.name}, {prop.name}') from e
@@ -1361,7 +1354,6 @@ class MIoTServiceEntity(Entity):
             value = prop.eval_expr(value)
             value = prop.value_precision(value)
             self._prop_value_map[prop] = value
-            self.miot_device.props_cache[prop.name] = value
             if prop in self._prop_changed_subs:
                 self._prop_changed_subs[prop](prop, value)
             break
@@ -1547,13 +1539,7 @@ class MIoTPropertyEntity(Entity):
         value = self.spec.value_format(value)
         value = self.spec.value_precision(value)
         try:
-            # Build props dictionary for native python MIIO execution
-            props_dict = {
-                k: v for k, v in self.miot_device.props_cache.items()
-                if v is not None
-            }
-
-            max_val = 100
+            max_val = None
             if self.spec.value_range:
                 max_val = self.spec.value_range.max_
 
@@ -1562,7 +1548,6 @@ class MIoTPropertyEntity(Entity):
                 siid=self.spec.service.iid,
                 piid=self.spec.iid,
                 value=value,
-                props=props_dict,
                 max_val=max_val)
         except MIoTClientError as e:
             raise HomeAssistantError(
@@ -1595,7 +1580,6 @@ class MIoTPropertyEntity(Entity):
         value: Any = self.spec.value_format(params['value'])
         value = self.spec.eval_expr(value)
         self._value = self.spec.value_precision(value)
-        self.miot_device.props_cache[self.spec.name] = self._value
         if not self._pending_write_ha_state_timer:
             self.async_write_ha_state()
 

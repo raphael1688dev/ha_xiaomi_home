@@ -62,6 +62,100 @@
       ]
     }
   ],
+  "urn:miot-spec-v2:device:air-fresh:0000A012:zhimi-va2:2": [
+    {
+      "iid": 3,
+      "type": "urn:miot-spec-v2:service:motor:0000780A:zhimi-va2:1",
+      "description": "Fan",
+      "properties": [
+        {
+          "iid": 101,
+          "type": "urn:miot-spec-v2:property:motor-speed:00000000:zhimi-va2:1",
+          "description": "Motor Speed",
+          "format": "uint16",
+          "access": [
+            "read",
+            "notify"
+          ],
+          "unit": "rpm"
+        },
+        {
+          "iid": 103,
+          "type": "urn:miot-spec-v2:property:average-air-quality-index:00000000:zhimi-va2:1",
+          "description": "Average Air Quality Index",
+          "format": "uint16",
+          "access": [
+            "read",
+            "notify"
+          ]
+        },
+        {
+          "iid": 104,
+          "type": "urn:miot-spec-v2:property:use-time:00000698:zhimi-va2:1",
+          "description": "Use Time",
+          "format": "uint32",
+          "access": [
+            "read",
+            "notify"
+          ],
+          "unit": "seconds"
+        }
+      ]
+    }
+  ],
+  "urn:miot-spec-v2:device:air-fresh:0000A012:zhimi-va4:1": [
+    {
+      "iid": 3,
+      "type": "urn:miot-spec-v2:service:motor:0000780A:zhimi-va4:1",
+      "description": "Fan",
+      "properties": [
+        {
+          "iid": 101,
+          "type": "urn:miot-spec-v2:property:motor-speed:00000000:zhimi-va4:1",
+          "description": "Motor Speed",
+          "format": "uint16",
+          "access": [
+            "read",
+            "notify"
+          ],
+          "unit": "rpm"
+        },
+        {
+          "iid": 102,
+          "type": "urn:miot-spec-v2:property:incoming-air-temperature:00000000:zhimi-va4:1",
+          "description": "Incoming Air Temperature",
+          "format": "float",
+          "access": [
+            "read",
+            "notify"
+          ],
+          "unit": "celsius"
+        },
+        {
+          "iid": 103,
+          "type": "urn:miot-spec-v2:property:average-air-quality-index:00000000:zhimi-va4:1",
+          "description": "Average Air Quality Index",
+          "format": "uint16",
+          "access": [
+            "read",
+            "notify"
+          ]
+        },
+        {
+          "iid": 104,
+          "type": "urn:miot-spec-v2:property:use-time:00000698:zhimi-va4:1",
+          "description": "Use Time",
+          "format": "uint32",
+          "access": [
+            "read",
+            "notify"
+          ],
+          "unit": "seconds"
+        }
+      ]
+    }
+  ],
+  "urn:miot-spec-v2:device:air-fresh:0000A012:zhimi-va4:2": "urn:miot-spec-v2:device:air-fresh:0000A012:zhimi-va4:1",
   "urn:miot-spec-v2:device:airer:0000A00D:hyd-lyjpro:1": [
     {
       "iid": 3,
@@ -78,6 +172,827 @@
             "write",
             "notify"
           ]
+        }
+      ]
+    }
+  ],
+  "urn:miot-spec-v2:device:fan:0000A005:zhimi-sa1:3": [
+    {
+      "iid": 9,
+      "type": "urn:miot-spec-v2:service:motor:00000000:zhimi-sa1:1",
+      "description": "Fan",
+      "properties": [
+        {
+          "iid": 1,
+          "type": "urn:miot-spec-v2:property:motor-speed:00000000:zhimi-sa1:1",
+          "description": "Motor Speed",
+          "format": "uint16",
+          "access": [
+            "read",
+            "notify"
+          ],
+          "unit": "rpm"
+        },
+        {
+          "iid": 2,
+          "type": "urn:miot-spec-v2:property:ac-power:00000000:zhimi-sa1:1",
+          "description": "AC Power",
+          "format": "bool",
+          "access": [
+            "read",
+            "notify"
+          ]
+        },
+        {
+          "iid": 3,
+          "type": "urn:miot-spec-v2:property:use-time:00000698:zhimi-sa1:1",
+          "description": "Use Time",
+          "format": "uint32",
+          "access": [
+            "read",
+            "notify"
+          ],
+          "unit": "seconds"
+        }
+      ]
+    }
+  ],
+  "urn:miot-spec-v2:device:fan:0000A005:zhimi-v2:1": [
+    {
+      "iid": 5,
+      "type": "urn:miot-spec-v2:service:alarm:00007804:zhimi-v2:1",
+      "description": "Alarm",
+      "properties": [
+        {
+          "iid": 1,
+          "type": "urn:miot-spec-v2:property:alarm:00000012:zhimi-v2:1",
+          "description": "Alarm",
+          "format": "bool",
+          "access": [
+            "read",
+            "write",
+            "notify"
+          ]
+        }
+      ]
+    },
+    {
+      "iid": 6,
+      "type": "urn:miot-spec-v2:service:indicator-light:00007803:zhimi-v2:1",
+      "description": "Indicator Light",
+      "properties": [
+        {
+          "iid": 1,
+          "type": "urn:miot-spec-v2:property:brightness:0000000D:zhimi-v2:1",
+          "description": "Brightness",
+          "format": "uint8",
+          "access": [
+            "read",
+            "write",
+            "notify"
+          ],
+          "value-list": [
+            {
+              "value": 0,
+              "description": "Normal"
+            },
+            {
+              "value": 1,
+              "description": "Dim"
+            },
+            {
+              "value": 2,
+              "description": "Off"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "iid": 7,
+      "type": "urn:miot-spec-v2:service:countdown:0000782D:zhimi-v2:1",
+      "description": "Countdown",
+      "properties": [
+        {
+          "iid": 1,
+          "type": "urn:miot-spec-v2:property:countdown-time:00000055:zhimi-v2:1",
+          "description": "Countdown Time",
+          "format": "uint32",
+          "access": [
+            "read",
+            "write",
+            "notify"
+          ],
+          "unit": "seconds",
+          "value-range": [
+            0,
+            28800,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "iid": 8,
+      "type": "urn:miot-spec-v2:service:environment:0000780A:zhimi-v2:1",
+      "description": "Environment",
+      "properties": [
+        {
+          "iid": 1,
+          "type": "urn:miot-spec-v2:property:temperature:00000020:zhimi-v2:1",
+          "description": "Temperature",
+          "format": "float",
+          "access": [
+            "read",
+            "notify"
+          ],
+          "unit": "celsius",
+          "value-range": [
+            -30,
+            100,
+            0.1
+          ]
+        },
+        {
+          "iid": 2,
+          "type": "urn:miot-spec-v2:property:relative-humidity:0000000C:zhimi-v2:1",
+          "description": "Relative Humidity",
+          "format": "uint8",
+          "access": [
+            "read",
+            "notify"
+          ],
+          "unit": "percentage",
+          "value-range": [
+            0,
+            100,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "iid": 9,
+      "type": "urn:miot-spec-v2:service:motor:00000000:zhimi-v2:1",
+      "description": "Fan",
+      "properties": [
+        {
+          "iid": 1,
+          "type": "urn:miot-spec-v2:property:motor-speed:00000000:zhimi-v2:1",
+          "description": "Motor Speed",
+          "format": "uint16",
+          "access": [
+            "read",
+            "notify"
+          ],
+          "unit": "rpm"
+        },
+        {
+          "iid": 2,
+          "type": "urn:miot-spec-v2:property:ac-power:00000000:zhimi-v2:1",
+          "description": "AC Power",
+          "format": "bool",
+          "access": [
+            "read",
+            "notify"
+          ]
+        },
+        {
+          "iid": 3,
+          "type": "urn:miot-spec-v2:property:use-time:00000698:zhimi-v2:1",
+          "description": "Use Time",
+          "format": "uint32",
+          "access": [
+            "read",
+            "notify"
+          ],
+          "unit": "seconds"
+        },
+        {
+          "iid": 4,
+          "type": "urn:miot-spec-v2:property:button-pressed:00000000:zhimi-v2:1",
+          "description": "Last Pressed Button",
+          "format": "string",
+          "access": [
+            "read",
+            "notify"
+          ]
+        },
+        {
+          "iid": 5,
+          "type": "urn:miot-spec-v2:property:battery-state:000005D3:zhimi-v2:1",
+          "description": "Battery State",
+          "format": "string",
+          "access": [
+            "read",
+            "notify"
+          ]
+        },
+        {
+          "iid": 6,
+          "type": "urn:miot-spec-v2:property:fan-level:00000016:zhimi-v2:1",
+          "description": "Stepless Fan Level",
+          "format": "uint8",
+          "access": [
+            "read",
+            "write",
+            "notify"
+          ],
+          "value-range": [
+            1,
+            100,
+            1
+          ]
+        },
+        {
+          "iid": 7,
+          "type": "urn:miot-spec-v2:property:led:00000000:zhimi-v2:1",
+          "description": "LED",
+          "format": "bool",
+          "access": [
+            "read",
+            "write",
+            "notify"
+          ]
+        }
+      ]
+    }
+  ],
+  "urn:miot-spec-v2:device:fan:0000A005:zhimi-v3:1": [
+    {
+      "iid": 8,
+      "type": "urn:miot-spec-v2:service:environment:0000780A:zhimi-v3:1",
+      "description": "Environment",
+      "properties": [
+        {
+          "iid": 1,
+          "type": "urn:miot-spec-v2:property:temperature:00000020:zhimi-v3:1",
+          "description": "Temperature",
+          "format": "float",
+          "access": [
+            "read",
+            "notify"
+          ],
+          "unit": "celsius",
+          "value-range": [
+            -30,
+            100,
+            0.1
+          ]
+        },
+        {
+          "iid": 2,
+          "type": "urn:miot-spec-v2:property:relative-humidity:0000000C:zhimi-v3:1",
+          "description": "Relative Humidity",
+          "format": "uint8",
+          "access": [
+            "read",
+            "notify"
+          ],
+          "unit": "percentage",
+          "value-range": [
+            0,
+            100,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "iid": 9,
+      "type": "urn:miot-spec-v2:service:motor:00000000:zhimi-v3:1",
+      "description": "Fan",
+      "properties": [
+        {
+          "iid": 1,
+          "type": "urn:miot-spec-v2:property:motor-speed:00000000:zhimi-v3:1",
+          "description": "Motor Speed",
+          "format": "uint16",
+          "access": [
+            "read",
+            "notify"
+          ],
+          "unit": "rpm"
+        },
+        {
+          "iid": 2,
+          "type": "urn:miot-spec-v2:property:ac-power:00000000:zhimi-v3:1",
+          "description": "AC Power",
+          "format": "bool",
+          "access": [
+            "read",
+            "notify"
+          ]
+        },
+        {
+          "iid": 3,
+          "type": "urn:miot-spec-v2:property:use-time:00000698:zhimi-v3:1",
+          "description": "Use Time",
+          "format": "uint32",
+          "access": [
+            "read",
+            "notify"
+          ],
+          "unit": "seconds"
+        },
+        {
+          "iid": 4,
+          "type": "urn:miot-spec-v2:property:button-pressed:00000000:zhimi-v3:1",
+          "description": "Last Pressed Button",
+          "format": "string",
+          "access": [
+            "read",
+            "notify"
+          ]
+        }
+      ]
+    }
+  ],
+  "urn:miot-spec-v2:device:fan:0000A005:zhimi-v3:2": "urn:miot-spec-v2:device:fan:0000A005:zhimi-v3:1",
+  "urn:miot-spec-v2:device:fan:0000A005:zhimi-v3:3": "urn:miot-spec-v2:device:fan:0000A005:zhimi-v3:1",
+  "urn:miot-spec-v2:device:fan:0000A005:zhimi-za1:1": [
+    {
+      "iid": 4,
+      "type": "urn:miot-spec-v2:service:alarm:00007804:zhimi-za1:1",
+      "description": "Alarm",
+      "properties": [
+        {
+          "iid": 1,
+          "type": "urn:miot-spec-v2:property:alarm:00000012:zhimi-za1:1",
+          "description": "Alarm",
+          "format": "bool",
+          "access": [
+            "read",
+            "write",
+            "notify"
+          ]
+        }
+      ]
+    },
+    {
+      "iid": 5,
+      "type": "urn:miot-spec-v2:service:indicator-light:00007803:zhimi-za1:1",
+      "description": "Indicator Light",
+      "properties": [
+        {
+          "iid": 1,
+          "type": "urn:miot-spec-v2:property:brightness:0000000D:zhimi-za1:1",
+          "description": "Brightness",
+          "format": "uint8",
+          "access": [
+            "read",
+            "write",
+            "notify"
+          ],
+          "value-list": [
+            {
+              "value": 0,
+              "description": "Normal"
+            },
+            {
+              "value": 1,
+              "description": "Dim"
+            },
+            {
+              "value": 2,
+              "description": "Off"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "iid": 6,
+      "type": "urn:miot-spec-v2:service:countdown:0000782D:zhimi-za1:1",
+      "description": "Countdown",
+      "properties": [
+        {
+          "iid": 1,
+          "type": "urn:miot-spec-v2:property:countdown-time:00000055:zhimi-za1:1",
+          "description": "Countdown Time",
+          "format": "uint32",
+          "access": [
+            "read",
+            "write",
+            "notify"
+          ],
+          "unit": "seconds",
+          "value-range": [
+            0,
+            28800,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "iid": 9,
+      "type": "urn:miot-spec-v2:service:motor:00000000:zhimi-za1:1",
+      "description": "Fan",
+      "properties": [
+        {
+          "iid": 1,
+          "type": "urn:miot-spec-v2:property:motor-speed:00000000:zhimi-za1:1",
+          "description": "Motor Speed",
+          "format": "uint16",
+          "access": [
+            "read",
+            "notify"
+          ],
+          "unit": "rpm"
+        },
+        {
+          "iid": 2,
+          "type": "urn:miot-spec-v2:property:ac-power:00000000:zhimi-za1:1",
+          "description": "AC Power",
+          "format": "bool",
+          "access": [
+            "read",
+            "notify"
+          ]
+        },
+        {
+          "iid": 3,
+          "type": "urn:miot-spec-v2:property:use-time:00000698:zhimi-za1:1",
+          "description": "Use Time",
+          "format": "uint32",
+          "access": [
+            "read",
+            "notify"
+          ],
+          "unit": "seconds"
+        },
+        {
+          "iid": 6,
+          "type": "urn:miot-spec-v2:property:fan-level:00000016:zhimi-za1:1",
+          "description": "Stepless Fan Level",
+          "format": "uint8",
+          "access": [
+            "read",
+            "write",
+            "notify"
+          ],
+          "value-range": [
+            1,
+            100,
+            1
+          ]
+        }
+      ]
+    }
+  ],
+  "urn:miot-spec-v2:device:fan:0000A005:zhimi-za3:3": [
+    {
+      "iid": 9,
+      "type": "urn:miot-spec-v2:service:motor:00000000:zhimi-za3:1",
+      "description": "Fan",
+      "properties": [
+        {
+          "iid": 1,
+          "type": "urn:miot-spec-v2:property:motor-speed:00000000:zhimi-za3:1",
+          "description": "Motor Speed",
+          "format": "uint16",
+          "access": [
+            "read",
+            "notify"
+          ],
+          "unit": "rpm"
+        },
+        {
+          "iid": 2,
+          "type": "urn:miot-spec-v2:property:ac-power:00000000:zhimi-za3:1",
+          "description": "AC Power",
+          "format": "bool",
+          "access": [
+            "read",
+            "notify"
+          ]
+        },
+        {
+          "iid": 3,
+          "type": "urn:miot-spec-v2:property:use-time:00000698:zhimi-za3:1",
+          "description": "Use Time",
+          "format": "uint32",
+          "access": [
+            "read",
+            "notify"
+          ],
+          "unit": "seconds"
+        }
+      ]
+    }
+  ],
+  "urn:miot-spec-v2:device:fan:0000A005:zhimi-za4:3": [
+    {
+      "iid": 9,
+      "type": "urn:miot-spec-v2:service:motor:00000000:zhimi-za4:1",
+      "description": "Fan",
+      "properties": [
+        {
+          "iid": 1,
+          "type": "urn:miot-spec-v2:property:motor-speed:00000000:zhimi-za4:1",
+          "description": "Motor Speed",
+          "format": "uint16",
+          "access": [
+            "read",
+            "notify"
+          ],
+          "unit": "rpm"
+        },
+        {
+          "iid": 2,
+          "type": "urn:miot-spec-v2:property:ac-power:00000000:zhimi-za4:1",
+          "description": "AC Power",
+          "format": "bool",
+          "access": [
+            "read",
+            "notify"
+          ]
+        },
+        {
+          "iid": 3,
+          "type": "urn:miot-spec-v2:property:use-time:00000698:zhimi-za4:1",
+          "description": "Use Time",
+          "format": "uint32",
+          "access": [
+            "read",
+            "notify"
+          ],
+          "unit": "seconds"
+        }
+      ]
+    }
+  ],
+  "urn:miot-spec-v2:device:light:0000A001:yeelink-bslamp1:2": [
+    {
+      "iid": 4,
+      "type": "urn:miot-spec-v2:service:yeelight:00000000:yeelink-bslamp1:1",
+      "description": "Yeelight",
+      "properties": [
+        {
+          "iid": 1,
+          "type": "urn:miot-spec-v2:property:name:00000004:yeelink-bslamp1:1",
+          "description": "Name",
+          "format": "string",
+          "access": [
+            "read"
+          ]
+        },
+        {
+          "iid": 2,
+          "type": "urn:miot-spec-v2:property:save-state-on-change:00000000:yeelink-bslamp1:1",
+          "description": "Save State On Change",
+          "format": "bool",
+          "access": [
+            "read",
+            "write",
+            "notify"
+          ]
+        },
+        {
+          "iid": 3,
+          "type": "urn:miot-spec-v2:property:delay-time:00000150:yeelink-bslamp1:1",
+          "description": "Delay Time",
+          "format": "uint32",
+          "access": [
+            "read"
+          ]
+        },
+        {
+          "iid": 4,
+          "type": "urn:miot-spec-v2:property:music-mode:00000000:yeelink-bslamp1:1",
+          "description": "Music Mode",
+          "format": "bool",
+          "access": [
+            "read",
+            "notify"
+          ]
+        },
+        {
+          "iid": 5,
+          "type": "urn:miot-spec-v2:property:color-flowing:00000000:yeelink-bslamp1:1",
+          "description": "Color Flowing",
+          "format": "bool",
+          "access": [
+            "read",
+            "notify"
+          ]
+        },
+        {
+          "iid": 6,
+          "type": "urn:miot-spec-v2:property:color-flow-params:00000000:yeelink-bslamp1:1",
+          "description": "Color Flow Params",
+          "format": "string",
+          "access": [
+            "read",
+            "notify"
+          ]
+        }
+      ]
+    }
+  ],
+  "urn:miot-spec-v2:device:light:0000A001:yeelink-bslamp2:2": [
+    {
+      "iid": 4,
+      "type": "urn:miot-spec-v2:service:yeelight:00000000:yeelink-bslamp2:1",
+      "description": "Yeelight",
+      "properties": [
+        {
+          "iid": 1,
+          "type": "urn:miot-spec-v2:property:name:00000004:yeelink-bslamp2:1",
+          "description": "Name",
+          "format": "string",
+          "access": [
+            "read"
+          ]
+        },
+        {
+          "iid": 2,
+          "type": "urn:miot-spec-v2:property:save-state-on-change:00000000:yeelink-bslamp2:1",
+          "description": "Save State On Change",
+          "format": "bool",
+          "access": [
+            "read",
+            "write",
+            "notify"
+          ]
+        },
+        {
+          "iid": 3,
+          "type": "urn:miot-spec-v2:property:delay-time:00000150:yeelink-bslamp2:1",
+          "description": "Delay Time",
+          "format": "uint32",
+          "access": [
+            "read"
+          ]
+        },
+        {
+          "iid": 4,
+          "type": "urn:miot-spec-v2:property:music-mode:00000000:yeelink-bslamp2:1",
+          "description": "Music Mode",
+          "format": "bool",
+          "access": [
+            "read",
+            "notify"
+          ]
+        },
+        {
+          "iid": 5,
+          "type": "urn:miot-spec-v2:property:color-flowing:00000000:yeelink-bslamp2:1",
+          "description": "Color Flowing",
+          "format": "bool",
+          "access": [
+            "read",
+            "notify"
+          ]
+        },
+        {
+          "iid": 6,
+          "type": "urn:miot-spec-v2:property:color-flow-params:00000000:yeelink-bslamp2:1",
+          "description": "Color Flow Params",
+          "format": "string",
+          "access": [
+            "read",
+            "notify"
+          ]
+        },
+        {
+          "iid": 7,
+          "type": "urn:miot-spec-v2:property:night-light:000003C5:yeelink-bslamp2:1",
+          "description": "Night Light",
+          "format": "bool",
+          "access": [
+            "read",
+            "write",
+            "notify"
+          ]
+        },
+        {
+          "iid": 8,
+          "type": "urn:miot-spec-v2:property:night-brightness:000003C6:yeelink-bslamp2:1",
+          "description": "Night Brightness",
+          "format": "uint8",
+          "access": [
+            "read",
+            "notify"
+          ],
+          "value-range": [
+            1,
+            100,
+            1
+          ],
+          "unit": "percentage"
+        }
+      ]
+    }
+  ],
+  "urn:miot-spec-v2:device:light:0000A001:yeelink-bslamp3:1": [
+    {
+      "iid": 4,
+      "type": "urn:miot-spec-v2:service:yeelight:00000000:yeelink-bslamp3:1",
+      "description": "Yeelight",
+      "properties": [
+        {
+          "iid": 1,
+          "type": "urn:miot-spec-v2:property:name:00000004:yeelink-bslamp3:1",
+          "description": "Name",
+          "format": "string",
+          "access": [
+            "read"
+          ]
+        },
+        {
+          "iid": 2,
+          "type": "urn:miot-spec-v2:property:save-state-on-change:00000000:yeelink-bslamp3:1",
+          "description": "Save State On Change",
+          "format": "bool",
+          "access": [
+            "read",
+            "write",
+            "notify"
+          ]
+        },
+        {
+          "iid": 3,
+          "type": "urn:miot-spec-v2:property:delay-time:00000150:yeelink-bslamp3:1",
+          "description": "Delay Time",
+          "format": "uint32",
+          "access": [
+            "read"
+          ]
+        },
+        {
+          "iid": 4,
+          "type": "urn:miot-spec-v2:property:music-mode:00000000:yeelink-bslamp3:1",
+          "description": "Music Mode",
+          "format": "bool",
+          "access": [
+            "read",
+            "notify"
+          ]
+        },
+        {
+          "iid": 5,
+          "type": "urn:miot-spec-v2:property:color-flowing:00000000:yeelink-bslamp3:1",
+          "description": "Color Flowing",
+          "format": "bool",
+          "access": [
+            "read",
+            "notify"
+          ]
+        },
+        {
+          "iid": 6,
+          "type": "urn:miot-spec-v2:property:color-flow-params:00000000:yeelink-bslamp3:1",
+          "description": "Color Flow Params",
+          "format": "string",
+          "access": [
+            "read",
+            "notify"
+          ]
+        },
+        {
+          "iid": 7,
+          "type": "urn:miot-spec-v2:property:night-light:000003C5:yeelink-bslamp3:1",
+          "description": "Night Light",
+          "format": "bool",
+          "access": [
+            "read",
+            "write",
+            "notify"
+          ]
+        },
+        {
+          "iid": 8,
+          "type": "urn:miot-spec-v2:property:night-brightness:000003C6:yeelink-bslamp3:1",
+          "description": "Night Brightness",
+          "format": "uint8",
+          "access": [
+            "read",
+            "notify"
+          ],
+          "value-range": [
+            1,
+            100,
+            1
+          ],
+          "unit": "percentage"
+        },
+        {
+          "iid": 9,
+          "type": "urn:miot-spec-v2:property:saturability:00000011:yeelink-bslamp3:1",
+          "description": "Saturability",
+          "format": "uint8",
+          "access": [
+            "read",
+            "notify"
+          ],
+          "value-range": [
+            0,
+            100,
+            1
+          ],
+          "unit": "percentage"
         }
       ]
     }

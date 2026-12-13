@@ -87,7 +87,6 @@ def _off_fan(refuse_level_while_off: bool = False) -> tuple[Fan, list]:
     entity_data.get_prop = lambda name, service=None: next(
         (p for p in props if p.name == name), None)
     fan = Fan(miot_device=_mock_miot_device(), entity_data=entity_data)
-    fan.miot_device.props_cache = {}
     fan._prop_value_map = {on: False, fan_level: 2}
     sent: list = []
 
