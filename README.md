@@ -177,7 +177,10 @@ Report problems in the [issue tracker](https://github.com/raphael1688dev/ha_xiao
 
 The most recent releases are listed below. Older versions are in the [CHANGELOG](./CHANGELOG.md) and on the [Releases](https://github.com/raphael1688dev/ha_xiaomi_home/releases) page.
 
-### Version 20261209r66 (v0.5.33 Mod) — Latest
+### Version 20261214r67 (v0.5.34 Mod) — Latest
+- **Right State From the Start**: A device that goes online or offline while Home Assistant is adding its entities is shown in its new state instead of the old one until its next change. Found by @neavo. The login form also explains what to do when the page after the Xiaomi login does not open, and a bath heater without an off mode logs how to fix it.
+
+### Version 20261209r66 (v0.5.33 Mod)
 - **Gateway Reconnects After Certificate Renewal**: The connection to a central hub gateway comes back after the integration renews its certificate. It kept using the certificate loaded at start, so once that one expired, every reconnect was refused with "certificate expired" until the integration was reloaded.
 
 ### Version 20261208r65 (v0.5.32 Mod)
@@ -310,7 +313,7 @@ The most recent releases are listed below. Older versions are in the [CHANGELOG]
 
 ## 🙏 Credits
 
-Thanks to the people whose fixes were reviewed and merged here, many of them first proposed upstream: @theodorx7, @Wuty-zju, @Blueve, @MGrin, @reginaldalfret, @xuilen, @0xSixtos, @gaofeng21cn, @jackjinke, @rz467fzs7d, @lidicn, @mutlutekir, @sheva-di, @Alexander683 and @BluerexLi, and to the Xiaomi team for the original integration.
+Thanks to the people whose fixes were reviewed and merged here, many of them first proposed upstream: @theodorx7, @Wuty-zju, @Blueve, @MGrin, @reginaldalfret, @xuilen, @0xSixtos, @gaofeng21cn, @jackjinke, @rz467fzs7d, @lidicn, @mutlutekir, @sheva-di, @Alexander683, @BluerexLi and @neavo, and to the Xiaomi team for the original integration.
 
 ## 📄 License & Attribution
 

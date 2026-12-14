@@ -1,5 +1,5 @@
 # CHANGELOG
-## Unreleased
+## v0.5.34 (Mod)
 ### Fixed
 - A device that goes online or offline while Home Assistant is adding its entities is shown in its new state. Each entity took the device's state when it was built but heard of changes only once it was added, so a change in between was missed, and the entity stayed unavailable (or available) until the device's next change. An entity of a device that comes online in that moment also reads its values now. Found by @neavo in XiaoMi/ha_xiaomi_home#1896.
 
