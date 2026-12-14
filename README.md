@@ -166,6 +166,7 @@ logger:
 ```
 
 - **`mips connection remains unavailable (...)`**: the cloud MQTT connection has been down for over 2 minutes and the integration keeps retrying. The text in brackets is the last error. Recovery is logged at INFO as `mips connection recovered`.
+- **The page after the Xiaomi login does not open**: the login returns to `http://homeassistant.local:8123`, the only redirect address Xiaomi accepts for this integration, so it cannot be changed. That name works only when Home Assistant's host name is `homeassistant`, it listens on port 8123, and your computer resolves `.local` names. Otherwise, in the browser's address bar replace `homeassistant.local:8123` with an address that opens your Home Assistant on the local network, such as `192.168.1.10:8123`, keep the rest of the address (`/api/webhook/...?code=...&state=...`) and open it right away, before the code expires. You can also add `homeassistant.local` with Home Assistant's IP address to your computer's hosts file.
 - **Entities missing or wrong after editing spec files**: restart Home Assistant; devices whose entries in `spec_filter.yaml`, `spec_add.json`, `spec_modify.yaml` or `multi_lang.json` changed are converted again. To convert every device again, open the integration's **Configure** page and run **Update entity conversion rules**.
 
 Report problems in the [issue tracker](https://github.com/raphael1688dev/ha_xiaomi_home/issues). Include the device model, your region and a debug log, with account details removed.
