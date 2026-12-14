@@ -1,5 +1,8 @@
 # CHANGELOG
 ## Unreleased
+### Fixed
+- A device that goes online or offline while Home Assistant is adding its entities is shown in its new state. Each entity took the device's state when it was built but heard of changes only once it was added, so a change in between was missed, and the entity stayed unavailable (or available) until the device's next change. An entity of a device that comes online in that moment also reads its values now. From XiaoMi/ha_xiaomi_home#1896.
+
 ### Changed
 - A bath heater whose mode list has no off or idle item now logs a warning that says how to fix the usual cause, instead of an error that only said "no idle mode". The entity is still added (since v0.5.16) but cannot be turned off from Home Assistant. This happens when the device's spec was cached by an older version and its off item was lost; **Update entity conversion rules** in the integration options converts it again. Reported in XiaoMi/ha_xiaomi_home#1894.
 
