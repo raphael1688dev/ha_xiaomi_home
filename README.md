@@ -178,7 +178,10 @@ Report problems in the [issue tracker](https://github.com/raphael1688dev/ha_xiao
 
 The most recent releases are listed below. Older versions are in the [CHANGELOG](./CHANGELOG.md) and on the [Releases](https://github.com/raphael1688dev/ha_xiaomi_home/releases) page.
 
-### Version 20261214r67 (v0.5.34 Mod) — Latest
+### Version 20261215r68 (v0.5.35 Mod) — Latest
+- **Switch Without Losing Entities**: Switching from the official Xiaomi Home integration keeps your entities and their entity IDs, so dashboards and automations keep working. If you switched recently and have each entity twice, update and restart: the original entity takes over again. Entity IDs are no longer renamed at start.
+
+### Version 20261214r67 (v0.5.34 Mod)
 - **Right State From the Start**: A device that goes online or offline while Home Assistant is adding its entities is shown in its new state instead of the old one until its next change. Found by @neavo. The login form also explains what to do when the page after the Xiaomi login does not open, and a bath heater without an off mode logs how to fix it.
 
 ### Version 20261209r66 (v0.5.33 Mod)

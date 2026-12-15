@@ -1,5 +1,5 @@
 # CHANGELOG
-## Unreleased
+## v0.5.35 (Mod)
 ### Fixed
 - Switching from the official Xiaomi Home integration keeps your entities and their entity IDs, so dashboards, automations and scripts keep working. The official integration registers its entities under IDs this fork did not recognise, so after the switch every entity was created again under a new entity ID, and the old one was left unavailable. Now the official entities are taken over at the first start, with their entity IDs, names, areas and history. Keep the Xiaomi Home entry when switching: deleting it first also deletes its entities. Reported in raphael1688dev/ha_xiaomi_home#9.
   - If you switched recently and now have each entity twice, update and restart: the official entity takes over again and the newer duplicate is removed, as long as the duplicate is less than 30 days old. An older duplicate is kept, because your automations may use it by now.
