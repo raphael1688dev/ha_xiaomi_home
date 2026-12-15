@@ -1,4 +1,10 @@
 # CHANGELOG
+## Unreleased
+### Fixed
+- Switching from the official Xiaomi Home integration keeps your entities and their entity IDs, so dashboards, automations and scripts keep working. The official integration registers its entities under IDs this fork did not recognise, so after the switch every entity was created again under a new entity ID, and the old one was left unavailable. Now the official entities are taken over at the first start, with their entity IDs, names, areas and history. Keep the Xiaomi Home entry when switching: deleting it first also deletes its entities. Reported in raphael1688dev/ha_xiaomi_home#9.
+  - If you switched recently and now have each entity twice, update and restart: the official entity takes over again and the newer duplicate is removed, as long as the duplicate is less than 30 days old. An older duplicate is kept, because your automations may use it by now.
+  - Entity IDs are no longer renamed at start. Until now, IDs in the official integration's format, such as `sensor.miaomiaoc_cn_123456_t2_temperature_p_2_1`, were moved to this fork's format.
+
 ## v0.5.34 (Mod)
 ### Fixed
 - A device that goes online or offline while Home Assistant is adding its entities is shown in its new state. Each entity took the device's state when it was built but heard of changes only once it was added, so a change in between was missed, and the entity stayed unavailable (or available) until the device's next change. An entity of a device that comes online in that moment also reads its values now. Found by @neavo in XiaoMi/ha_xiaomi_home#1896.

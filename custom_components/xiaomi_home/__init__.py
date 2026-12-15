@@ -3,6 +3,7 @@
 The Xiaomi Home integration Init File.
 """
 import logging
+from datetime import timedelta
 from functools import partial
 from typing import Optional
 
@@ -15,7 +16,7 @@ from homeassistant.helpers import (
     entity_registry,
 )
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.util import slugify
+from homeassistant.util import dt as dt_util
 import re
 
 from .miot.common import slugify_did, MIoTHttp
@@ -45,72 +46,103 @@ async def async_setup(hass: HomeAssistant, hass_config: dict) -> bool:
     return True
 
 
-def _is_legacy_entity_id(
-        entity_id: str, unique_ids: tuple[str, ...],
-        legacy_prefix: str) -> bool:
-    """Whether entity_id is in a format the integration no longer assigns.
-
-    Only such IDs move to the current {did_tag}_{model}_{name} format. Any
-    other ID that differs from the current one was picked by the user, or
-    was built from a name or translation that changed since; renaming it
-    would break the automations that use it.
-    """
-    object_id = entity_id.split('.', 1)[1]
-    # Upstream Xiaomi Home, and this fork before r17, used the unique ID as
-    # the entity ID: {brand}_{did_tag}_{model}_..., the device unique ID
-    # followed by the entity's own part.
-    if (object_id == legacy_prefix
-            or object_id.startswith(f'{legacy_prefix}_')):
-        return True
-    # The migration before r17 moved entities whose ID had fallen back to
-    # the unique ID.
-    return any(object_id == slugify(uid) for uid in unique_ids)
+# A duplicate created by an earlier version for an entity of the official
+# integration is merged into the official one only while it is this new;
+# an older one has replaced the official entity in the user's automations.
+OFFICIAL_DUPLICATE_MAX_AGE = timedelta(days=30)
 
 
-async def _async_migrate_legacy_entity_ids(
+def _official_unique_id_targets(
+        miot_devices: list[MIoTDevice]) -> dict[str, str]:
+    """Map the unique IDs of the official integration, without their
+    `xiaomi_home.` prefix, to the unique IDs of this integration."""
+    targets: dict[str, str] = {}
+    for device in miot_devices:
+        for uid in device.get_expected_entity_ids():
+            targets[uid] = uid
+        # Service entities registered before the official integration added
+        # the service description to their unique ID
+        device_uid = device.gen_device_unique_id()
+        for entity_list in device.entity_list.values():
+            for entity_data in entity_list:
+                spec = entity_data.spec
+                if not isinstance(spec, MIoTSpecService):
+                    continue
+                targets.setdefault(
+                    f'{device_uid}_s_{spec.iid}',
+                    device.gen_service_unique_id(
+                        siid=spec.iid, description=spec.description))
+    return targets
+
+
+def _async_migrate_official_unique_ids(
         hass: HomeAssistant, entry_id: str,
         miot_devices: list[MIoTDevice]) -> None:
-    """Move entity IDs in a legacy format to the {did}_{model}_{feature} one.
+    """Take over the entities of the official Xiaomi Home integration.
 
-    An ID in the current format, or one the user picked, is kept even when
-    it differs from the ID the current names would give.
+    Its unique IDs start with `xiaomi_home.`, ours do not, so after a switch
+    every entity was created again under a new entity ID, and the official
+    one was left unavailable. Its unique ID is rewritten instead, and its
+    entity ID, name, area and history stay. A duplicate an earlier version
+    of this integration already created is removed, unless it is older than
+    OFFICIAL_DUPLICATE_MAX_AGE.
     """
     er = entity_registry.async_get(hass)
+    targets = _official_unique_id_targets(miot_devices)
+    now = dt_util.utcnow()
+    for entry in list(
+            entity_registry.async_entries_for_config_entry(er, entry_id)):
+        old_uid = entry.unique_id
+        # The official prefix, or the platform domain that this fork put in
+        # unique IDs before r14
+        stripped = next(
+            (old_uid[len(prefix):]
+             for prefix in (f'{DOMAIN}.', f'{entry.domain}.')
+             if old_uid.startswith(prefix)), None)
+        if stripped is None:
+            continue
+        target = targets.get(stripped)
+        if target is None:
+            _LOGGER.debug(
+                'no current entity for %s (%s)', entry.entity_id, old_uid)
+            continue
+        duplicate_id = er.async_get_entity_id(entry.domain, DOMAIN, target)
+        if duplicate_id:
+            duplicate = er.async_get(duplicate_id)
+            if (duplicate is None
+                    or duplicate.config_entry_id != entry_id
+                    or now - duplicate.created_at > OFFICIAL_DUPLICATE_MAX_AGE):
+                _LOGGER.info(
+                    'keeping %s, %s from an earlier version stays unused',
+                    duplicate_id, entry.entity_id)
+                continue
+            er.async_remove(duplicate_id)
+            _LOGGER.info(
+                'removed %s, a duplicate of %s', duplicate_id,
+                entry.entity_id)
+        try:
+            er.async_update_entity(entry.entity_id, new_unique_id=target)
+        except ValueError as err:
+            _LOGGER.warning(
+                'could not take over %s: %s', entry.entity_id, err)
+            continue
+        _LOGGER.info('took over %s (%s)', entry.entity_id, old_uid)
 
-    # Build a map of unique_id -> target entity_id
-    expected_ids_map = {}
-    legacy_prefixes = {}
-    main_entity_uids = {}
-    for device in miot_devices:
-        device_ids = device.get_expected_entity_ids()
-        # Add custom diagnostic sensors to migration map
-        uid_control = f"{entry_id}_{device.did}_control_path"
-        uid_ip = f"{entry_id}_{device.did}_ip_address"
-        prefix = device.entity_id_prefix
-        device_ids[uid_control] = f"sensor.{prefix}_control_path"
-        device_ids[uid_ip] = f"sensor.{prefix}_ip_address"
-        expected_ids_map.update(device_ids)
-        legacy_prefixes.update(dict.fromkeys(
-            device_ids, slugify(device.gen_device_unique_id())))
 
-        main_entity_uids[device.gen_device_unique_id()] = prefix
+def _async_remove_legacy_action_orphans(
+        hass: HomeAssistant, entry_id: str) -> None:
+    """Remove action entities registered with unique_id == entity_id.
 
-    # --- Phase 1: Remove legacy action entity orphans ---
-    # In the original Xiaomi code, MIoTActionEntity used unique_id = entity_id
-    # (name-based).
-    # Since r17 we use gen_action_unique_id (DID-based). The old entries can't
-    # be matched by the new unique_id, so they become orphans while new
-    # correctly-named entities are created alongside them. Clean up those
-    # orphans first so there's no conflict.
+    This fork used that name-based format before r17; such entries can't be
+    matched by the current DID-based unique ID, and the current entities are
+    created alongside them.
+    """
+    er = entity_registry.async_get(hass)
     action_domains = {'notify', 'button'}
-    entries_snapshot = list(
-        entity_registry.async_entries_for_config_entry(er, entry_id))
-    for entry in entries_snapshot:
+    for entry in list(
+            entity_registry.async_entries_for_config_entry(er, entry_id)):
         if (entry.domain in action_domains
                 and entry.unique_id == entry.entity_id):
-            # Old format: unique_id == entity_id (name-based). Remove so
-            # platform can
-            # freshly register with stable DID-based entity_id + new unique_id.
             try:
                 er.async_remove(entry.entity_id)
                 _LOGGER.info(
@@ -124,55 +156,18 @@ async def _async_migrate_legacy_entity_ids(
                     entry.entity_id, err,
                 )
 
-    # --- Phase 2: Migrate remaining entities to stable entity_id format ---
-    for entry in entity_registry.async_entries_for_config_entry(er, entry_id):
-        new_entity_id = None
 
-        # Legacy unique_ids had the domain prefix (e.g.
-        # binary_sensor.xiaomi_cn_blt_...)
-        # The new format generated by gen_prop_unique_id does not.
-        match_id = entry.unique_id
-        if match_id not in expected_ids_map and match_id.startswith(
-                f"{entry.domain}."):
-            match_id = match_id.split('.', 1)[1]
+async def _async_migrate_legacy_entities(
+        hass: HomeAssistant, entry_id: str,
+        miot_devices: list[MIoTDevice]) -> None:
+    """Migrate registry entries of older versions; entity IDs are kept.
 
-        if match_id in expected_ids_map:
-            target_id = expected_ids_map[match_id]
-            if target_id == 'unknown':
-                # Main entity
-                prefix = main_entity_uids.get(match_id)
-                if prefix:
-                    new_entity_id = f"{entry.domain}.{prefix}"
-            else:
-                # Sub entity
-                new_entity_id = target_id
-                # Fix domain if necessary (e.g. sometimes it gets overridden)
-                if new_entity_id:
-                    domain, object_id = new_entity_id.split('.', 1)
-                    if domain != entry.domain:
-                        new_entity_id = f"{entry.domain}.{object_id}"
-
-        if not new_entity_id or new_entity_id == entry.entity_id:
-            continue
-        if not _is_legacy_entity_id(
-                entry.entity_id, (entry.unique_id, match_id),
-                legacy_prefixes[match_id]):
-            _LOGGER.debug(
-                'Keeping entity ID %s, the current names would give %s',
-                entry.entity_id, new_entity_id)
-            continue
-        try:
-            er.async_update_entity(entry.entity_id,
-                                   new_entity_id=new_entity_id)
-            _LOGGER.info(
-                'Migrated entity %s to modern stable format %s',
-                entry.entity_id, new_entity_id
-            )
-        except ValueError as err:
-            _LOGGER.warning(
-                'Failed to migrate entity %s to %s: %s',
-                entry.entity_id, new_entity_id, err
-            )
+    Entity IDs are never renamed: an ID of the official integration, one the
+    user picked, and one built from names that changed since all stay, so
+    the automations, scripts and dashboards that use them keep working.
+    """
+    _async_remove_legacy_action_orphans(hass, entry_id)
+    _async_migrate_official_unique_ids(hass, entry_id, miot_devices)
 
 
 def _async_cleanup_entity_registry(hass: HomeAssistant, entry_id: str) -> None:
@@ -413,10 +408,9 @@ async def async_setup_entry(
                     config_entry_id=entry_id,
                     device_info=device.device_info)
 
-        # Register a migration script to fix any existing fallback entity_ids
-        # generated in previous sessions due to the race condition, and migrate
-        # to the new format.
-        await _async_migrate_legacy_entity_ids(hass, entry_id, miot_devices)
+        # Take over the entities of the official integration and of older
+        # versions, before the platforms add theirs
+        await _async_migrate_legacy_entities(hass, entry_id, miot_devices)
 
         await hass.config_entries.async_forward_entry_setups(
             config_entry, SUPPORTED_PLATFORMS)

@@ -31,7 +31,8 @@ The official repository has had no release since v0.5.0; this fork has carried o
 - **Native MIIO control**: 19 popular devices that do not speak MIoT over the LAN (Yeelight desk, floor and bedside lamps, Smartmi `zhimi.fan.*` and Dmaker `dmaker.fan.p5` fans) are controlled locally through a built-in Python MIIO layer.
 
 ### 4. Stable Entity IDs
-- **Automatic migration**: unique IDs no longer carry the legacy `xiaomi_home.` prefix. Existing registry entries are rewritten on startup, duplicate `_2` entities from earlier versions are removed, and existing dashboards and automations keep working.
+- **Switching from the official integration**: replace only the integration's files: remove the official integration in HACS or the Marketplace, install this one and restart. Do not delete the Xiaomi Home entry under **Settings > Devices & services**: that deletes its entities, and the new ones get new entity IDs. At the first start, the entities of the official integration are taken over with their entity IDs, names, areas and history, so dashboards and automations keep working. A duplicate created by an earlier version of this fork within the last 30 days is removed in favour of the official entity; an older one is kept, as automations may already use it.
+- **Entity IDs are never renamed**: an ID you set in Home Assistant, an ID of the official integration and an ID built from a name that changed later all stay. New entities get IDs in the form `{domain}.{did}_{model}_{name}`.
 
 ### 5. Diagnostics
 - **Control Path** sensor: shows whether a device is reached through the `Cloud`, `LAN` or a `Gateway`.

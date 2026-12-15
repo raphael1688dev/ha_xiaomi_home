@@ -1,10 +1,9 @@
-"""Unit tests for the entity ID migration logic."""
-from unittest.mock import MagicMock, call, patch
+"""Unit tests for the registry migration at start: entity IDs are kept."""
+from unittest.mock import MagicMock, patch
 
 import pytest
-from homeassistant.util import slugify
 
-from custom_components.xiaomi_home import _async_migrate_legacy_entity_ids
+from custom_components.xiaomi_home import _async_migrate_legacy_entities
 from custom_components.xiaomi_home.miot.miot_device import MIoTDevice
 from custom_components.xiaomi_home.miot.miot_spec import MIoTSpecInstance
 
@@ -40,55 +39,13 @@ async def test_migration_legacy_action_orphans() -> None:
          patch(f"{_ER}.async_entries_for_config_entry",
                return_value=entries_list):
 
-        await _async_migrate_legacy_entity_ids(hass_mock, entry_id, [])
+        await _async_migrate_legacy_entities(hass_mock, entry_id, [])
 
         # Phase 1 should remove the orphan_entry by its entity_id
         er_mock.async_remove.assert_any_call("button.my_action")
         # Should not remove the normal entry
         for removed in er_mock.async_remove.call_args_list:
             assert removed[0][0] != "sensor.my_sensor"
-
-
-@pytest.mark.asyncio
-async def test_migration_stable_format() -> None:
-    """Test that Phase 2 migrates entities to the expected stable IDs."""
-    hass_mock: MagicMock = MagicMock()
-    entry_id: str = "test_entry"
-
-    # Mock entity registry
-    er_mock: MagicMock = MagicMock()
-
-    # Mock device
-    device_mock: MagicMock = MagicMock()
-    device_mock.get_expected_entity_ids.return_value = {
-        "12345_switch_p_2_1": "switch.device_switch"
-    }
-    device_mock.gen_device_unique_id.return_value = "12345_lamp_lamp"
-    device_mock.entity_id_prefix = "device_lamp"
-    device_mock.did = "12345"
-
-    # Mock entity to migrate: unique_id is in expected mapping, and the
-    # entity_id is in the upstream format, which starts with the device
-    # unique ID
-    entity_to_migrate: MagicMock = MagicMock()
-    entity_to_migrate.domain = "switch"
-    entity_to_migrate.unique_id = "12345_switch_p_2_1"
-    entity_to_migrate.entity_id = "switch.12345_lamp_lamp_switch_p_2_1"
-
-    entries_list: list[MagicMock] = [entity_to_migrate]
-
-    with patch(f"{_ER}.async_get", return_value=er_mock), \
-         patch(f"{_ER}.async_entries_for_config_entry",
-               return_value=entries_list):
-
-        await _async_migrate_legacy_entity_ids(hass_mock, entry_id,
-                                               [device_mock])
-
-        # Verify it updated the entity to the expected new target ID
-        er_mock.async_update_entity.assert_called_once_with(
-            "switch.12345_lamp_lamp_switch_p_2_1",
-            new_entity_id="switch.device_switch"
-        )
 
 
 def _sensor_spec(description_trans: str) -> MIoTSpecInstance:
@@ -156,7 +113,7 @@ async def _migrate(device: MIoTDevice, entries: list) -> MagicMock:
     with patch(f"{_ER}.async_get", return_value=er_mock), \
          patch(f"{_ER}.async_entries_for_config_entry",
                return_value=entries):
-        await _async_migrate_legacy_entity_ids(
+        await _async_migrate_legacy_entities(
             MagicMock(), "01JENTRYID", [device])
     return er_mock
 
@@ -192,41 +149,20 @@ async def test_entity_id_is_kept_when_the_name_changes() -> None:
 
 
 @pytest.mark.asyncio
-async def test_upstream_entity_ids_are_still_migrated() -> None:
-    """Upstream Xiaomi Home (and this fork before r17) used the unique ID,
-    domain included, as the entity ID: {brand}_{did_tag}_{model}_..."""
+async def test_legacy_format_entity_ids_are_kept() -> None:
+    """IDs in the format of the official integration (and of this fork
+    before r17) are no longer moved: automations use them."""
     device = _sensor_device()
     uid = _temperature_uid(device)
-    legacy_id = f"sensor.{uid}"
     main_uid = device.gen_device_unique_id()
     entries = [
-        _registry_entry("sensor", legacy_id, legacy_id),
-        _registry_entry("sensor", f"sensor.{main_uid}", f"sensor.{main_uid}"),
+        _registry_entry("sensor", uid, f"sensor.{uid}"),
+        _registry_entry("sensor", main_uid, f"sensor.{main_uid}"),
     ]
 
     er_mock = await _migrate(device, entries)
 
-    assert er_mock.async_update_entity.call_args_list == [
-        call(legacy_id,
-             new_entity_id=device.get_expected_entity_ids()[uid]),
-        call(f"sensor.{main_uid}",
-             new_entity_id=f"sensor.{device.entity_id_prefix}"),
-    ]
-
-
-@pytest.mark.asyncio
-async def test_unique_id_fallback_entity_ids_are_still_migrated() -> None:
-    """An entity ID that is the slugified unique ID, the fallback the
-    migration before r17 looked for, moves to the current format."""
-    device = _sensor_device()
-    uid = f"01JENTRYID_{device.did}_ip_address"
-    entry = _registry_entry("sensor", uid, f"sensor.{slugify(uid)}")
-
-    er_mock = await _migrate(device, [entry])
-
-    er_mock.async_update_entity.assert_called_once_with(
-        f"sensor.{slugify(uid)}",
-        new_entity_id=f"sensor.{device.entity_id_prefix}_ip_address")
+    er_mock.async_update_entity.assert_not_called()
 
 
 @pytest.mark.asyncio
