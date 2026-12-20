@@ -1,4 +1,8 @@
 # CHANGELOG
+## Unreleased
+### Fixed
+- A robot vacuum that goes back to its dock in the middle of a job, to charge and then finish cleaning, no longer shows Error. Going back to charge is now Returning, and charging is Docked. Both states were treated as errors, so automations that warn about vacuum errors fired at every mid-clean recharge. This applies to every vacuum whose spec uses these states, such as the Xiaomi Robot Vacuum 5 Pro and Narwal vacuums. Found by @dkppp in XiaoMi/ha_xiaomi_home#1906.
+
 ## v0.5.35 (Mod)
 ### Fixed
 - Switching from the official Xiaomi Home integration keeps your entities and their entity IDs, so dashboards, automations and scripts keep working. The official integration registers its entities under IDs this fork did not recognise, so after the switch every entity was created again under a new entity ID, and the old one was left unavailable. Now the official entities are taken over at the first start, with their entity IDs, names, areas and history. Keep the Xiaomi Home entry when switching: deleting it first also deletes its entities. Reported in raphael1688dev/ha_xiaomi_home#9.

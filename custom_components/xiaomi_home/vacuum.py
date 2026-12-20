@@ -28,17 +28,19 @@ VACUUM_STATUS_DOCKED_WORDS = {
     'fullcharge', 'fullpower', 'findchargerpause',
     'drying', 'washing', 'wash', 'inthewash',
     'inthedry', 'stationworking', 'dustcollecting',
-    'upgrade', 'upgrading', 'updating'
+    'upgrade', 'upgrading', 'updating',
+    # Charging in the middle of a job, to resume cleaning afterwards.
+    'breakcharging'
 }
 VACUUM_STATUS_PAUSED_WORDS = {'paused', 'pause'}
 VACUUM_STATUS_RETURNING_WORDS = {
     'gocharging', 'cleancompletegocharging',
     'findchargewash', 'backtowashmop', 'gowash',
-    'gowashing', 'summon'
+    'gowashing', 'summon',
+    # Returning to charge in the middle of a job.
+    'gochargebreak'
 }
-VACUUM_STATUS_ERROR_WORDS = {
-    'error', 'breakcharging', 'gochargebreak'
-}
+VACUUM_STATUS_ERROR_WORDS = {'error'}
 VACUUM_STATUS_CLEANING_WORDS = {
     'cleaning', 'remoteclean', 'continuesweep',
     'busy', 'building', 'buildingmap', 'mapping'
