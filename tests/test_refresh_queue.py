@@ -144,3 +144,57 @@ async def test_all_reads_succeeding_is_unchanged() -> None:
 
     assert sorted(client.delivered) == [(p, p) for p in range(1, 7)]
     assert cycles == 1
+
+
+CAMERA = "cam1"
+
+
+def _reply_all(params):
+    return [{**p, "value": p["piid"]} for p in params]
+
+
+@pytest.mark.asyncio
+async def test_limited_model_is_asked_for_in_batches() -> None:
+    """chuangmi.camera.81ac1 fails every property when one request asks
+    for more than 8 of them (XiaoMi/ha_xiaomi_home#1908); the rest of its
+    queue waits for the next request, other devices are not limited."""
+    cloud = AsyncMock(side_effect=_reply_all)
+    client = _client(cloud, {}, local=False)
+    client._device_list_cache[CAMERA] = {"model": "chuangmi.camera.81ac1"}
+    for piid in range(1, 18):
+        client.request_refresh_prop(did=CAMERA, siid=2, piid=piid)
+    await _drain(client)
+
+    per_request = [
+        sorted((p["did"], p["piid"]) for p in c.kwargs["params"])
+        for c in cloud.await_args_list]
+    assert [sum(did == CAMERA for did, _ in r) for r in per_request] == [
+        8, 8, 1]
+    assert [sum(did == DID for did, _ in r) for r in per_request] == [
+        6, 0, 0]
+    assert len(client.delivered) == 6 + 17
+    assert not client._refresh_props_attempts
+
+
+@pytest.mark.asyncio
+async def test_limited_model_misses_are_asked_for_again() -> None:
+    """A miss of a limited model is asked for again, up to the attempt
+    limit, instead of being dropped after one miss like other cloud-only
+    devices, and a value that comes with an error code is not used."""
+    cloud = AsyncMock(side_effect=[
+        [{"did": CAMERA, "siid": 2, "piid": 1, "value": 1},
+         {"did": CAMERA, "siid": 2, "piid": 2, "code": -704220043,
+          "value": False}],
+        [{"did": CAMERA, "siid": 2, "piid": 2, "value": 2}],
+        [{"did": CAMERA, "siid": 2, "piid": 3, "value": 3}],
+    ])
+    client = _client(cloud, {}, local=False)
+    client._refresh_props_list.clear()
+    client._device_list_cache[CAMERA] = {"model": "chuangmi.camera.81ac1"}
+    for piid in range(1, 4):
+        client.request_refresh_prop(did=CAMERA, siid=2, piid=piid)
+    await _drain(client)
+
+    assert sorted(client.delivered) == [(1, 1), (2, 2), (3, 3)]
+    assert cloud.await_count == 3
+    assert not client._refresh_props_attempts

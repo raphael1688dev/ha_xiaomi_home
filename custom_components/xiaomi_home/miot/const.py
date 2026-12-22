@@ -64,6 +64,15 @@ LAN_FIRST_MODELS: frozenset[str] = frozenset({
     'xiaomi.fishbowl.m200',
 })
 
+# Models whose cloud property read fails for every property (code
+# -704220043) when one request asks for more than this many of their
+# properties. The cloud refresh asks for at most this many per device per
+# request and leaves the rest queued for the next request
+# (XiaoMi/ha_xiaomi_home#1908).
+CLOUD_PROPS_DEVICE_LIMITS: dict[str, int] = {
+    'chuangmi.camera.81ac1': 8,
+}
+
 DEFAULT_CLOUD_SERVER: str = 'cn'
 
 # Use MappingProxyType to enforce read-only dictionary, preventing runtime

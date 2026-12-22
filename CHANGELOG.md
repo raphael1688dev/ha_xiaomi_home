@@ -1,4 +1,8 @@
 # CHANGELOG
+## Unreleased
+### Fixed
+- The entities of the camera `chuangmi.camera.81ac1` get their values at start. When one cloud request asked for more than 8 of this camera's properties, the cloud returned an error for all of them, and the entities stayed Unknown until the camera reported a change. Its properties are now asked for at most 8 at a time, and one the cloud misses or returns with an error is asked for again, up to three times, instead of taking the value that came with the error. Other devices are not affected. Contributed by @maydaychen in XiaoMi/ha_xiaomi_home#1908.
+
 ## v0.5.36 (Mod)
 ### Fixed
 - A robot vacuum that goes back to its dock in the middle of a job, to charge and then finish cleaning, no longer shows Error. Going back to charge is now Returning, and charging is Docked. Both states were treated as errors, so automations that warn about vacuum errors fired at every mid-clean recharge. This applies to every vacuum whose spec uses these states, such as the Xiaomi Robot Vacuum 5 Pro and Narwal vacuums. Found by @dkppp in XiaoMi/ha_xiaomi_home#1906.
