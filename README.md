@@ -178,7 +178,10 @@ Report problems in the [issue tracker](https://github.com/raphael1688dev/ha_xiao
 
 The most recent releases are listed below. Older versions are in the [CHANGELOG](./CHANGELOG.md) and on the [Releases](https://github.com/raphael1688dev/ha_xiaomi_home/releases) page.
 
-### Version 20261220r69 (v0.5.36 Mod) — Latest
+### Version 20261222r70 (v0.5.37 Mod) — Latest
+- **Camera Values at Start**: The entities of the camera `chuangmi.camera.81ac1` get their values at start instead of staying Unknown. The cloud fails every value of this camera when asked for more than 8 at once, so they are now asked for in smaller batches. Contributed by @maydaychen.
+
+### Version 20261220r69 (v0.5.36 Mod)
 - **No False Vacuum Errors**: A robot vacuum that goes back to its dock in the middle of a job, to charge and then finish cleaning, shows Returning and then Docked instead of Error, so error automations no longer fire at every mid-clean recharge. Found by @dkppp.
 
 ### Version 20261215r68 (v0.5.35 Mod)
@@ -320,7 +323,7 @@ The most recent releases are listed below. Older versions are in the [CHANGELOG]
 
 ## 🙏 Credits
 
-Thanks to the people whose fixes were reviewed and merged here, many of them first proposed upstream: @theodorx7, @Wuty-zju, @Blueve, @MGrin, @reginaldalfret, @xuilen, @0xSixtos, @gaofeng21cn, @jackjinke, @rz467fzs7d, @lidicn, @mutlutekir, @sheva-di, @Alexander683, @BluerexLi, @neavo and @dkppp, and to the Xiaomi team for the original integration.
+Thanks to the people whose fixes were reviewed and merged here, many of them first proposed upstream: @theodorx7, @Wuty-zju, @Blueve, @MGrin, @reginaldalfret, @xuilen, @0xSixtos, @gaofeng21cn, @jackjinke, @rz467fzs7d, @lidicn, @mutlutekir, @sheva-di, @Alexander683, @BluerexLi, @neavo, @dkppp and @maydaychen, and to the Xiaomi team for the original integration.
 
 ## 📄 License & Attribution
 

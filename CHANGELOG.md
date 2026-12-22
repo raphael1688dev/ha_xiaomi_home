@@ -1,5 +1,5 @@
 # CHANGELOG
-## Unreleased
+## v0.5.37 (Mod)
 ### Fixed
 - The entities of the camera `chuangmi.camera.81ac1` get their values at start. When one cloud request asked for more than 8 of this camera's properties, the cloud returned an error for all of them, and the entities stayed Unknown until the camera reported a change. Its properties are now asked for at most 8 at a time, and one the cloud misses or returns with an error is asked for again, up to three times, instead of taking the value that came with the error. Other devices are not affected. Contributed by @maydaychen in XiaoMi/ha_xiaomi_home#1908.
 
