@@ -178,7 +178,10 @@ Report problems in the [issue tracker](https://github.com/raphael1688dev/ha_xiao
 
 The most recent releases are listed below. Older versions are in the [CHANGELOG](./CHANGELOG.md) and on the [Releases](https://github.com/raphael1688dev/ha_xiaomi_home/releases) page.
 
-### Version 20261222r70 (v0.5.37 Mod) — Latest
+### Version 20261223r71 (v0.5.38 Mod) — Latest
+- **Correct TVOC Unit**: TVOC sensors of devices whose spec names no unit, such as the air purifier `xiaomi.airp.ua3` and the bath heater `xiaomi.bhf_light.na2`, are now in μg/m³ instead of mg/m³, which made them 1000 times too high. Found by @YangXuran.
+
+### Version 20261222r70 (v0.5.37 Mod)
 - **Camera Values at Start**: The entities of the camera `chuangmi.camera.81ac1` get their values at start instead of staying Unknown. The cloud fails every value of this camera when asked for more than 8 at once, so they are now asked for in smaller batches. Contributed by @maydaychen.
 
 ### Version 20261220r69 (v0.5.36 Mod)
@@ -323,7 +326,7 @@ The most recent releases are listed below. Older versions are in the [CHANGELOG]
 
 ## 🙏 Credits
 
-Thanks to the people whose fixes were reviewed and merged here, many of them first proposed upstream: @theodorx7, @Wuty-zju, @Blueve, @MGrin, @reginaldalfret, @xuilen, @0xSixtos, @gaofeng21cn, @jackjinke, @rz467fzs7d, @lidicn, @mutlutekir, @sheva-di, @Alexander683, @BluerexLi, @neavo, @dkppp and @maydaychen, and to the Xiaomi team for the original integration.
+Thanks to the people whose fixes were reviewed and merged here, many of them first proposed upstream: @theodorx7, @Wuty-zju, @Blueve, @MGrin, @reginaldalfret, @xuilen, @0xSixtos, @gaofeng21cn, @jackjinke, @rz467fzs7d, @lidicn, @mutlutekir, @sheva-di, @Alexander683, @BluerexLi, @neavo, @dkppp, @maydaychen and @YangXuran, and to the Xiaomi team for the original integration.
 
 ## 📄 License & Attribution
 
