@@ -10,7 +10,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.components.sensor import SensorEntity, SensorDeviceClass
 from homeassistant.components.sensor import DEVICE_CLASS_UNITS
 from homeassistant.const import (
-    EntityCategory, UnitOfTemperature, UnitOfTime)
+    EntityCategory, UnitOfDensity, UnitOfTemperature, UnitOfTime)
 
 from .data import XiaomiHomeConfigEntry
 from .miot.miot_device import MIoTDevice, MIoTPropertyEntity
@@ -23,11 +23,16 @@ _LOGGER = logging.getLogger(__name__)
 PARALLEL_UPDATES = 0
 
 # Units for device classes whose MIoT properties come without one. MIoT gives
-# durations in seconds; other classes take their first unit in sorted order,
-# so the unit stays the same across restarts (a set has no stable order).
+# durations in seconds. A TVOC density without a unit is a whole number, mostly
+# 0 to 100, which only makes sense in ug/m3: the specs in mg/m3 name that unit
+# and use fractions (XiaoMi/ha_xiaomi_home#1909). Other classes take their first
+# unit in sorted order, so the unit stays the same across restarts (a set has
+# no stable order).
 _DEFAULT_UNITS: dict[SensorDeviceClass, str] = {
     SensorDeviceClass.DURATION: UnitOfTime.SECONDS,
     SensorDeviceClass.TEMPERATURE: UnitOfTemperature.CELSIUS,
+    SensorDeviceClass.VOLATILE_ORGANIC_COMPOUNDS:
+        UnitOfDensity.MICROGRAMS_PER_CUBIC_METER,
 }
 
 

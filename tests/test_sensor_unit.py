@@ -2,17 +2,21 @@
 import os
 import subprocess
 import sys
+from typing import Optional
+from unittest.mock import MagicMock
 
 import pytest
 from homeassistant.components.sensor import SensorDeviceClass
 
-from custom_components.xiaomi_home.sensor import _default_unit
+from custom_components.xiaomi_home.miot.miot_device import MIoTDevice
+from custom_components.xiaomi_home.miot.miot_spec import MIoTSpecInstance
+from custom_components.xiaomi_home.sensor import Sensor, _default_unit
 
 
 @pytest.mark.parametrize("device_class,unit", [
     (SensorDeviceClass.DURATION, "s"),
     (SensorDeviceClass.TEMPERATURE, "°C"),
-    (SensorDeviceClass.VOLATILE_ORGANIC_COMPOUNDS, "mg/m³"),
+    (SensorDeviceClass.VOLATILE_ORGANIC_COMPOUNDS, "μg/m³"),
     (SensorDeviceClass.VOLATILE_ORGANIC_COMPOUNDS_PARTS, "ppb"),
     (SensorDeviceClass.MOISTURE, "%"),
     (SensorDeviceClass.AQI, None),
@@ -38,3 +42,44 @@ def test_default_unit_does_not_depend_on_the_hash_seed() -> None:
                  "PYTHONPATH": root}).stdout
         for seed in (1, 2, 3, 4)}
     assert len(outputs) == 1
+
+
+def _tvoc_sensor(format_: str, unit: Optional[str], range_: dict) -> Sensor:
+    text = {"description": "TVOC", "description_trans": "TVOC"}
+    spec = MIoTSpecInstance.load({
+        "urn": "urn:miot-spec-v2:device:air-purifier:0000A007:xiaomi-ua3:2",
+        "name": "air-purifier", **text,
+        "services": [{
+            "iid": 3, "name": "environment", **text,
+            "type": "urn:miot-spec-v2:service:environment:0000780A:"
+                    "xiaomi-ua3:1",
+            "properties": [{
+                "iid": 9, "name": "tvoc-density", **text,
+                "type": "urn:miot-spec-v2:property:tvoc-density:00000065:"
+                        "xiaomi-ua3:1",
+                "format": format_, "access": ["read", "notify"],
+                "unit": unit, "value_range": range_, "value_list": None,
+                "precision": 0}],
+            "events": [], "actions": []}]})
+    miot_client = MagicMock()
+    miot_client.area_name_rule = "none"
+    device = MIoTDevice(
+        miot_client=miot_client,
+        device_info={"did": "123456", "name": "Purifier",
+                     "model": "xiaomi.airp.ua3"},
+        spec_instance=spec)
+    device.spec_transform()
+    return Sensor(miot_device=device, spec=device.prop_list["sensor"][0])
+
+
+def test_tvoc_without_a_unit_is_in_micrograms() -> None:
+    """xiaomi.airp.ua3 reports 21 for 21 ug/m3 and its spec has no unit; in
+    mg/m3 it was 1000 times too high (XiaoMi/ha_xiaomi_home#1909)."""
+    sensor = _tvoc_sensor("uint8", None, {"min": 0, "max": 100, "step": 1})
+    assert sensor.device_class == SensorDeviceClass.VOLATILE_ORGANIC_COMPOUNDS
+    assert sensor.native_unit_of_measurement == "μg/m³"
+
+
+def test_tvoc_keeps_the_unit_of_its_spec() -> None:
+    sensor = _tvoc_sensor("float", "mg/m3", {"min": 0, "max": 1, "step": 0.1})
+    assert sensor.native_unit_of_measurement == "mg/m³"
