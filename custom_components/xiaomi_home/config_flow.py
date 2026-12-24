@@ -546,8 +546,17 @@ class XiaomiMihomeConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def _cc_check_unique_id(self) -> None:
         """Set and check unique ID configuration."""
-        await self.async_set_unique_id(f'{self._cloud_server}{self._uid}')
+        unique_id = f'{self._cloud_server}{self._uid}'
+        # A login page left open, or closed without the dialog's own close
+        # button, keeps its flow in progress, unseen, until a restart. Go on
+        # with this newer login instead of aborting as already_in_progress.
+        await self.async_set_unique_id(unique_id, raise_on_progress=False)
         self._abort_if_unique_id_configured()
+        for progress in self._async_in_progress(
+                include_uninitialized=True,
+                match_context={'unique_id': unique_id}):
+            if progress['context']['source'] != config_entries.SOURCE_REAUTH:
+                self.hass.config_entries.flow.async_abort(progress['flow_id'])
 
     def _cc_query_mips_services(self) -> Optional[dict]:
         """Query mdns info for central gateways."""

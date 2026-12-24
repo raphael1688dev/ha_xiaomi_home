@@ -1,4 +1,8 @@
 # CHANGELOG
+## Unreleased
+### Fixed
+- Adding a Xiaomi account works again after an earlier attempt was left unfinished. When the browser tab was closed after the Xiaomi login but before the setup was done, that attempt stayed open in Home Assistant without being shown anywhere, and every later login of the same account ended with `already_in_progress` until Home Assistant was restarted. The new login now replaces the unfinished one. Reported in XiaoMi/ha_xiaomi_home#806.
+
 ## v0.5.38 (Mod)
 ### Fixed
 - TVOC sensors whose device spec names no unit are now in μg/m³ instead of mg/m³, which made them 1000 times too high: 21 μg/m³ was shown as 21 mg/m³, or as 21000 μg/m³. This affects the air purifiers `xiaomi.airp.ua3`, `ua3a`, `ua3b` and `sa6`, the bath heaters `xiaomi.bhf_light.na2`, `na2a` and `na4`, and a few other models. Devices whose spec names a unit are not affected. Automations that compare such a sensor keep working when it was shown in mg/m³, because the number stays the same; long-term statistics recorded before the update keep the wrong, higher values. Found by @YangXuran in XiaoMi/ha_xiaomi_home#1909, first reported in XiaoMi/ha_xiaomi_home#1795.
