@@ -1,5 +1,5 @@
 # CHANGELOG
-## Unreleased
+## v0.5.39 (Mod)
 ### Fixed
 - Adding a Xiaomi account works again after an earlier attempt was left unfinished. When the browser tab was closed after the Xiaomi login but before the setup was done, that attempt stayed open in Home Assistant without being shown anywhere, and every later login of the same account ended with `already_in_progress` until Home Assistant was restarted. The new login now replaces the unfinished one. Reported in XiaoMi/ha_xiaomi_home#806.
 

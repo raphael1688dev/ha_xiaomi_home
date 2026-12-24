@@ -178,7 +178,10 @@ Report problems in the [issue tracker](https://github.com/raphael1688dev/ha_xiao
 
 The most recent releases are listed below. Older versions are in the [CHANGELOG](./CHANGELOG.md) and on the [Releases](https://github.com/raphael1688dev/ha_xiaomi_home/releases) page.
 
-### Version 20261223r71 (v0.5.38 Mod) — Latest
+### Version 20261224r72 (v0.5.39 Mod) — Latest
+- **Unfinished Logins No Longer Block New Ones**: When the browser tab was closed after the Xiaomi login but before the setup was done, every later login of the same account ended with `already_in_progress` until Home Assistant was restarted. The new login now replaces the unfinished one.
+
+### Version 20261223r71 (v0.5.38 Mod)
 - **Correct TVOC Unit**: TVOC sensors of devices whose spec names no unit, such as the air purifier `xiaomi.airp.ua3` and the bath heater `xiaomi.bhf_light.na2`, are now in μg/m³ instead of mg/m³, which made them 1000 times too high. Found by @YangXuran.
 
 ### Version 20261222r70 (v0.5.37 Mod)
