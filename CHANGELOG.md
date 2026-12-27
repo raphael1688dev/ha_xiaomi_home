@@ -1,4 +1,8 @@
 # CHANGELOG
+## Unreleased
+### Fixed
+- The speaker `xiaomi.wifispeaker.l06a` gets a media player. Its device spec says that the playing state is only pushed and cannot be read, so the media player was not created. The spec rules now correct this, as they already did for `l04m`, `lx04`, `lx06` and `x08c`. The media player replaces the playing state sensor and the Play, Pause, Next and Previous buttons of this speaker, so automations that use those need the media player instead. Contributed by @gdjsnjachdn-lang in XiaoMi/ha_xiaomi_home#1915, tested there on two speakers.
+
 ## v0.5.39 (Mod)
 ### Fixed
 - Adding a Xiaomi account works again after an earlier attempt was left unfinished. When the browser tab was closed after the Xiaomi login but before the setup was done, that attempt stayed open in Home Assistant without being shown anywhere, and every later login of the same account ended with `already_in_progress` until Home Assistant was restarted. The new login now replaces the unfinished one. Reported in XiaoMi/ha_xiaomi_home#806.
