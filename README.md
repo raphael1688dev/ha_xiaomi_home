@@ -178,7 +178,11 @@ Report problems in the [issue tracker](https://github.com/raphael1688dev/ha_xiao
 
 The most recent releases are listed below. Older versions are in the [CHANGELOG](./CHANGELOG.md) and on the [Releases](https://github.com/raphael1688dev/ha_xiaomi_home/releases) page.
 
-### Version 20261224r72 (v0.5.39 Mod) — Latest
+### Version 20261228r73 (v0.5.40 Mod) — Latest
+- **Media Player for `xiaomi.wifispeaker.l06a`**: This speaker gets a media player, which replaces its playing state sensor and its Play, Pause, Next and Previous buttons. Automations that use those need the media player instead. Contributed by @gdjsnjachdn-lang.
+- **Top Probe of the Water Sensor**: The top probe of `xiaomi.flood.oh83w` is shown as wet or dry, like the bottom probe. Contributed by @maydaychen.
+
+### Version 20261224r72 (v0.5.39 Mod)
 - **Unfinished Logins No Longer Block New Ones**: When the browser tab was closed after the Xiaomi login but before the setup was done, every later login of the same account ended with `already_in_progress` until Home Assistant was restarted. The new login now replaces the unfinished one.
 
 ### Version 20261223r71 (v0.5.38 Mod)
@@ -329,7 +333,7 @@ The most recent releases are listed below. Older versions are in the [CHANGELOG]
 
 ## 🙏 Credits
 
-Thanks to the people whose fixes were reviewed and merged here, many of them first proposed upstream: @theodorx7, @Wuty-zju, @Blueve, @MGrin, @reginaldalfret, @xuilen, @0xSixtos, @gaofeng21cn, @jackjinke, @rz467fzs7d, @lidicn, @mutlutekir, @sheva-di, @Alexander683, @BluerexLi, @neavo, @dkppp, @maydaychen and @YangXuran, and to the Xiaomi team for the original integration.
+Thanks to the people whose fixes were reviewed and merged here, many of them first proposed upstream: @theodorx7, @Wuty-zju, @Blueve, @MGrin, @reginaldalfret, @xuilen, @0xSixtos, @gaofeng21cn, @jackjinke, @rz467fzs7d, @lidicn, @mutlutekir, @sheva-di, @Alexander683, @BluerexLi, @neavo, @dkppp, @maydaychen, @YangXuran and @gdjsnjachdn-lang, and to the Xiaomi team for the original integration.
 
 ## 📄 License & Attribution
 
