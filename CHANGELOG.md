@@ -1,5 +1,5 @@
 # CHANGELOG
-## Unreleased
+## v0.5.41 (Mod)
 ### Fixed
 - Restarting Home Assistant no longer deletes helpers that use a binary sensor of this integration. An on/off property can be shown as a binary sensor or as text. At every start the integration removed the form that is not in use, and took the other one with it. The entity came back at once with its ID, name and area, so nothing seemed wrong, but Home Assistant deletes a helper when its source entity is removed: a History Stats or Statistics helper on such a binary sensor was gone after each restart. Please create the helpers that were lost this way again. The feed button of pet feeders was removed and created again in the same way.
 - Actions that need input values have their **Notify** entity again without **Action Debug Mode**, as the README describes and as in the official integration. Since `20260530r22` they had it only in that mode.

@@ -178,7 +178,13 @@ Report problems in the [issue tracker](https://github.com/raphael1688dev/ha_xiao
 
 The most recent releases are listed below. Older versions are in the [CHANGELOG](./CHANGELOG.md) and on the [Releases](https://github.com/raphael1688dev/ha_xiaomi_home/releases) page.
 
-### Version 20261228r73 (v0.5.40 Mod) — Latest
+### Version 20261229r74 (v0.5.41 Mod) — Latest
+- **Helpers Survive a Restart**: A History Stats or Statistics helper on a binary sensor of this integration was deleted at every restart of Home Assistant. Please create the ones that were lost again.
+- **Notify Entities Are Back**: Actions that need input values have their Notify entity again without Action Debug Mode.
+- **Values at Start**: With Polling Priority on Local First, or in Pure Local mode, devices that the central hub gateway lists but cannot read get their values from the cloud or over the LAN. When the cloud does not answer, the gateway and LAN take over after one request.
+- **Cloud Connection and Login**: The cloud connection comes back after a restart of the router and after short outages, and the Configure page no longer breaks a pending request to log in again. A connection that keeps breaking is now reported in the log, thanks to a report by @JoernHoppe.
+
+### Version 20261228r73 (v0.5.40 Mod)
 - **Media Player for `xiaomi.wifispeaker.l06a`**: This speaker gets a media player, which replaces its playing state sensor and its Play, Pause, Next and Previous buttons. Automations that use those need the media player instead. Contributed by @gdjsnjachdn-lang.
 - **Top Probe of the Water Sensor**: The top probe of `xiaomi.flood.oh83w` is shown as wet or dry, like the bottom probe. Contributed by @maydaychen.
 
@@ -333,7 +339,7 @@ The most recent releases are listed below. Older versions are in the [CHANGELOG]
 
 ## 🙏 Credits
 
-Thanks to the people whose fixes were reviewed and merged here, many of them first proposed upstream: @theodorx7, @Wuty-zju, @Blueve, @MGrin, @reginaldalfret, @xuilen, @0xSixtos, @gaofeng21cn, @jackjinke, @rz467fzs7d, @lidicn, @mutlutekir, @sheva-di, @Alexander683, @BluerexLi, @neavo, @dkppp, @maydaychen, @YangXuran and @gdjsnjachdn-lang, and to the Xiaomi team for the original integration.
+Thanks to the people whose fixes were reviewed and merged here, many of them first proposed upstream: @theodorx7, @Wuty-zju, @Blueve, @MGrin, @reginaldalfret, @xuilen, @0xSixtos, @gaofeng21cn, @jackjinke, @rz467fzs7d, @lidicn, @mutlutekir, @sheva-di, @Alexander683, @BluerexLi, @neavo, @dkppp, @maydaychen, @YangXuran, @gdjsnjachdn-lang and @JoernHoppe, and to the Xiaomi team for the original integration.
 
 ## 📄 License & Attribution
 
