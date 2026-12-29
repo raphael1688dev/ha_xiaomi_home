@@ -7,6 +7,7 @@ paho 2.x keeping is_connected() True after it dropped its socket, the
 gateway sub-devices then delivered no events until a reload.
 """
 # pylint: disable=protected-access
+import threading
 from unittest.mock import MagicMock
 
 from paho.mqtt.client import MQTT_ERR_QUEUE_SIZE, MQTT_ERR_SUCCESS
@@ -141,3 +142,17 @@ def test_fired_handle_is_cleared_while_disconnected() -> None:
     mips._MipsClient__thread_check = lambda: None
     mips._mips_sub_internal('device/4/up/#')
     assert mips._mips_sub_pending_timer is not None
+
+
+def test_an_unsubscribed_topic_is_not_subscribed_later(connected) -> None:
+    """A topic waits 10 ms, or longer after a failed try. One that was
+    unsubscribed meanwhile was subscribed after that, for good."""
+    mips, mqtt, _, _ = connected
+    mips._mips_thread = threading.current_thread()
+    mqtt.subscribe = MagicMock(return_value=(MQTT_ERR_SUCCESS, 1))
+    _pending(mips)
+    mips._mips_unsub_internal(TOPICS[1])
+    _handle(mips)
+
+    assert [c.args[0] for c in mqtt.subscribe.call_args_list] == [
+        TOPICS[0], TOPICS[2]]

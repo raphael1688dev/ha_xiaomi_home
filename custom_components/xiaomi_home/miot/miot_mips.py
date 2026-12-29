@@ -623,6 +623,8 @@ class _MipsClient(ABC):
         NOTICE: Internal function, only mips threads are allowed to call
         """
         self.__thread_check()
+        # Do not subscribe a topic after this that still waits for its turn
+        self._mips_sub_pending_map.pop(topic, None)
         if not self._mqtt or not self._mqtt.is_connected():
             self.log_debug(f'mips unsub when not connected, {topic}')
             return
