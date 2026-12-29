@@ -23,7 +23,8 @@ from .miot.common import slugify_did, MIoTHttp
 from .miot.miot_storage import (
     DeviceManufacturer, MIoTStorage, MIoTCert)
 from .miot.miot_spec import (
-    MIoTSpecInstance, MIoTSpecParser, MIoTSpecService)
+    MIoTSpecAction, MIoTSpecEvent, MIoTSpecInstance, MIoTSpecParser,
+    MIoTSpecProperty, MIoTSpecService)
 from .miot.const import (
     DEFAULT_INTEGRATION_LANGUAGE, DOMAIN, INTEGRATION_LANGUAGES,
     SUPPORTED_PLATFORMS)
@@ -50,6 +51,14 @@ async def async_setup(hass: HomeAssistant, hass_config: dict) -> bool:
 # integration is merged into the official one only while it is this new;
 # an older one has replaced the official entity in the user's automations.
 OFFICIAL_DUPLICATE_MAX_AGE = timedelta(days=30)
+
+# Domains whose entities can share a unique ID, by the platform of the spec
+_SHARED_UNIQUE_ID_DOMAINS: dict[str, tuple[str, ...]] = {
+    # A boolean property: the display mode is bool, text or both
+    'binary_sensor': ('binary_sensor', 'sensor'),
+    # An action with arguments: action debug mode adds a text entity
+    'notify': ('notify', 'text'),
+}
 
 
 def _official_unique_id_targets(
@@ -186,6 +195,98 @@ def _async_cleanup_entity_registry(hass: HomeAssistant, entry_id: str) -> None:
             er.async_remove(entity_id=entry.entity_id)
 
 
+def _async_remove_from_registry(
+        hass: HomeAssistant, entry_id: str, domain: str, unique_id: str
+) -> None:
+    """Remove the entity of a domain from the registry, if it is there.
+
+    A boolean property shown as a binary sensor and as text, and the notify
+    and text entity of an action, share one unique ID in two domains, so the
+    domain has to match. Without it, the entity in use was removed at every
+    start and created again. Home Assistant restores its settings, but it
+    deletes the helpers that have the entity as their source, such as
+    statistics and history stats.
+    """
+    er = entity_registry.async_get(hass)
+    # This fork put the domain in front of unique IDs before r14
+    for uid in (unique_id, f'{domain}.{unique_id}'):
+        entity_id = er.async_get_entity_id(domain, DOMAIN, uid)
+        entry = er.async_get(entity_id) if entity_id else None
+        if entry and entry.config_entry_id == entry_id:
+            er.async_remove(entry.entity_id)
+
+
+def _async_drop_unused_entities(
+        hass: HomeAssistant, entry_id: str, miot_client: MIoTClient,
+        device: MIoTDevice) -> None:
+    """Drop the entities of a device that the rules or the options leave out.
+
+    They are taken from the device's lists, so the platforms do not add them,
+    and from the registry, where an earlier start may have put them.
+    """
+    remove = partial(_async_remove_from_registry, hass, entry_id)
+
+    def left_out(
+        spec: (MIoTSpecService | MIoTSpecProperty | MIoTSpecEvent
+               | MIoTSpecAction)
+    ) -> bool:
+        return spec.need_filter or (
+            miot_client.hide_non_standard_entities and spec.proprietary)
+
+    def prop_uid(prop: MIoTSpecProperty) -> str:
+        return device.gen_prop_unique_id(
+            spec_name=prop.name, siid=prop.service.iid, piid=prop.iid)
+
+    def event_uid(event: MIoTSpecEvent) -> str:
+        return device.gen_event_unique_id(
+            spec_name=event.name, siid=event.service.iid, eiid=event.iid)
+
+    def action_uid(action: MIoTSpecAction) -> str:
+        return device.gen_action_unique_id(
+            spec_name=action.name, siid=action.service.iid, aiid=action.iid)
+
+    for platform in SUPPORTED_PLATFORMS:
+        kept_entities = []
+        for entity_data in device.entity_list.get(platform, []):
+            service = entity_data.spec
+            # The entity of a whole device has nothing to filter by
+            if not isinstance(service, MIoTSpecService) or not left_out(
+                    service):
+                kept_entities.append(entity_data)
+                continue
+            for slugify_description in (False, True):
+                remove(platform, device.gen_service_unique_id(
+                    siid=service.iid, description=service.description,
+                    slugify_description=slugify_description))
+        if platform in device.entity_list:
+            device.entity_list[platform] = kept_entities
+
+        for spec_list, gen_uid in (
+                (device.prop_list, prop_uid), (device.event_list, event_uid),
+                (device.action_list, action_uid)):
+            if platform not in spec_list:
+                continue
+            for spec in filter(left_out, spec_list[platform]):
+                for domain in _SHARED_UNIQUE_ID_DOMAINS.get(
+                        platform, (platform,)):
+                    remove(domain, gen_uid(spec))
+            spec_list[platform] = [
+                spec for spec in spec_list[platform] if not left_out(spec)]
+
+    # Action debug mode adds a text entity; the notify entity of the action
+    # is there in both modes
+    if not miot_client.action_debug:
+        for action in device.action_list.get('notify', []):
+            remove('text', action_uid(action))
+
+    # Binary sensor display mode: binary sensor, text sensor or both
+    for prop in device.prop_list.get('binary_sensor', []):
+        if not miot_client.display_binary_bool:
+            remove('binary_sensor', prop_uid(prop))
+        if not miot_client.display_binary_text:
+            remove('sensor', prop_uid(prop))
+
+
 async def _async_remove_deleted_devices(
     hass: HomeAssistant,
     entry_id: str,
@@ -277,24 +378,6 @@ async def async_setup_entry(
         await manufacturer.init_async()
         miot_devices: list[MIoTDevice] = []
         _async_cleanup_entity_registry(hass, entry_id)
-        er = entity_registry.async_get(hass=hass)
-        er_entries = list(
-            entity_registry.async_entries_for_config_entry(er, entry_id))
-
-        # Remove entities from HA entity registry
-        def _remove_from_registry_by_uid(unique_ids: list[str]) -> None:
-            for uid in unique_ids:
-                for entry in er_entries:
-                    match_id = entry.unique_id
-                    if match_id != uid and match_id.startswith(
-                            f"{entry.domain}."):
-                        match_id = match_id.split('.', 1)[1]
-
-                    if match_id == uid:
-                        er.async_remove(entry.entity_id)
-                        er_entries.remove(entry)
-                        break
-
         for did, info in miot_client.device_list.items():
             spec_instance = await spec_parser.parse(urn=info['urn'])
             if not isinstance(spec_instance, MIoTSpecInstance):
@@ -309,89 +392,7 @@ async def async_setup_entry(
             miot_devices.append(device)
             device.spec_transform()
 
-            # Remove filter entities and non-standard entities using helper
-            # function
-            def _filter_platform(platform_dict: dict,
-                                 item_type: str,
-                                 uid_gen_func,
-                                 has_description=False):
-                if platform not in platform_dict:
-                    return
-                kept_items = []
-                for item in platform_dict[platform]:
-                    spec_item = item.spec if item_type == 'service' else item
-                    if (item_type == 'service' and
-                            not isinstance(spec_item, MIoTSpecService)):
-                        kept_items.append(item)
-                        continue
-                    if spec_item.need_filter or (
-                            miot_client.hide_non_standard_entities and
-                            spec_item.proprietary):
-                        uids_to_remove = []
-                        if has_description:
-                            uids_to_remove.append(
-                                uid_gen_func(siid=spec_item.iid,
-                                             description=spec_item.description,
-                                             slugify_description=False))
-                            uids_to_remove.append(
-                                uid_gen_func(siid=spec_item.iid,
-                                             description=spec_item.description))
-                        elif item_type == 'property':
-                            uids_to_remove.append(
-                                uid_gen_func(spec_name=spec_item.name,
-                                             siid=spec_item.service.iid,
-                                             piid=spec_item.iid))
-                        elif item_type == 'event':
-                            uids_to_remove.append(
-                                uid_gen_func(spec_name=spec_item.name,
-                                             siid=spec_item.service.iid,
-                                             eiid=spec_item.iid))
-                        elif item_type == 'action':
-                            uids_to_remove.append(
-                                uid_gen_func(spec_name=spec_item.name,
-                                             siid=spec_item.service.iid,
-                                             aiid=spec_item.iid))
-                        _remove_from_registry_by_uid(uids_to_remove)
-                    else:
-                        kept_items.append(item)
-                platform_dict[platform] = kept_items
-
-            for platform in SUPPORTED_PLATFORMS:
-                _filter_platform(device.entity_list, 'service',
-                                 device.gen_service_unique_id, True)
-                _filter_platform(device.prop_list, 'property',
-                                 device.gen_prop_unique_id, False)
-                _filter_platform(device.event_list, 'event',
-                                 device.gen_event_unique_id, False)
-                _filter_platform(device.action_list, 'action',
-                                 device.gen_action_unique_id, False)
-
-            # Action debug
-            if not miot_client.action_debug:
-                uids_to_remove = []
-                for action in device.action_list.get('notify', []):
-                    uids_to_remove.append(
-                        device.gen_action_unique_id(spec_name=action.name,
-                                                    siid=action.service.iid,
-                                                    aiid=action.iid))
-                _remove_from_registry_by_uid(uids_to_remove)
-                device.action_list['notify'] = []
-
-            # Binary sensor display
-            if not miot_client.display_binary_bool:
-                for prop in device.prop_list.get('binary_sensor', []):
-                    _remove_from_registry_by_uid([
-                        device.gen_prop_unique_id(spec_name=prop.name,
-                                                  siid=prop.service.iid,
-                                                  piid=prop.iid)
-                    ])
-            if not miot_client.display_binary_text:
-                for prop in device.prop_list.get('binary_sensor', []):
-                    _remove_from_registry_by_uid([
-                        device.gen_prop_unique_id(spec_name=prop.name,
-                                                  siid=prop.service.iid,
-                                                  piid=prop.iid)
-                    ])
+            _async_drop_unused_entities(hass, entry_id, miot_client, device)
 
         config_entry.runtime_data = XiaomiHomeData(
             miot_client=miot_client, devices=miot_devices)
