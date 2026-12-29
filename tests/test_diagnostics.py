@@ -41,8 +41,8 @@ def _client() -> SimpleNamespace:
         miot_network=SimpleNamespace(network_status=True),
         mips_cloud=SimpleNamespace(mips_state=True, mips_failure_reason=None),
         mips_local={"g1": SimpleNamespace(mips_state=True)},
-        device_list_lan={"did-123": {}},
-        device_list_gateway={},
+        device_list_lan={"did-123": {"online": True}, "did-1234": {}},
+        device_list_gateway={"did-123": {"online": False}},
         device_list={"did-123": {
             "did": "did-123", "name": "Living room fan",
             "model": "zhimi.fan.za5", "urn": "urn:miot-spec-v2:device:fan:1",
@@ -75,6 +75,8 @@ async def test_entry_diagnostics_hide_the_account_and_devices() -> None:
     assert data["entry"]["data"]["ctrl_mode"] == "auto"
     assert data["client"]["devices_by_control_path"] == {"LAN": 1}
     assert data["client"]["gateways_connected"] == [True]
+    assert data["client"]["lan_devices_online"] == 1
+    assert data["client"]["gateway_devices_online"] == 0
     assert data["client"]["cloud_mqtt_connected"] is True
     assert data["client"]["cloud_mqtt_failure_reason"] is None
     assert data["devices"] == [{

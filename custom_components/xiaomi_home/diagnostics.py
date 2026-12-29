@@ -58,6 +58,11 @@ def _device_summary(miot_client: MIoTClient, did: str) -> dict[str, Any]:
     return summary
 
 
+def _count_online(device_list: dict[str, dict]) -> int:
+    return sum(
+        bool(info.get('online', False)) for info in device_list.values())
+
+
 def _client_summary(miot_client: MIoTClient) -> dict[str, Any]:
     paths: dict[str, int] = {}
     for did in miot_client.device_list:
@@ -74,8 +79,11 @@ def _client_summary(miot_client: MIoTClient) -> dict[str, Any]:
             mips_cloud.mips_failure_reason if mips_cloud else None),
         'gateways_connected': sorted(
             mips.mips_state for mips in miot_client.mips_local.values()),
-        'lan_devices': len(miot_client.device_list_lan),
-        'gateway_devices': len(miot_client.device_list_gateway),
+        # Both lists keep the devices that went offline, and the one of the
+        # gateways starts with every device of the account
+        'lan_devices_online': _count_online(miot_client.device_list_lan),
+        'gateway_devices_online': _count_online(
+            miot_client.device_list_gateway),
         'devices_by_control_path': paths,
     }
 
