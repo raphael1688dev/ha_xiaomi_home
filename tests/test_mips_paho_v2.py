@@ -180,6 +180,46 @@ def test_socket_errors_are_not_paho_errors(connected, caplog, error) -> None:
     assert mips._mips_reconnect_timer is not None
 
 
+def test_short_connections_are_reported_as_an_outage() -> None:
+    """A broker that accepts every connection and closes it seconds later
+    (XiaoMi/ha_xiaomi_home#1910) made every device unavailable for hours
+    without a warning: each connection had ended the outage."""
+    mips, mqtt, broker, logger = _mips_with_paho()
+    clock = mips._internal_loop.time
+
+    def accept() -> None:
+        broker.send(CONNACK_OK)
+        mqtt.loop_read()
+        assert mips._mqtt_state is True
+
+    for _ in range(12):
+        accept()
+        stable_timer = mips._mips_stable_timer
+        clock.now += 3
+        _lose_connection(
+            mqtt, ConnectionResetError(104, 'Connection reset by peer'))
+        stable_timer.cancel.assert_called_once_with()
+        # The next try does not have to wait longer than before
+        assert mips._mips_reconnect_interval == 10
+        clock.now += 10
+        mips._mips_reconnect_timer = None
+        broker = _Broker()
+        mqtt._create_socket = lambda sock=broker.client_sock: sock
+        del mqtt._sock_recv
+        mqtt.connect('broker.test', 1883)
+
+    assert logger.warning.call_count == 1
+    assert 'Connection reset by peer' in str(logger.warning.call_args)
+
+    accept()
+    assert not _logged(logger, 'info', 'recovered')
+    delay, end_outage = mips._internal_loop.call_later.call_args.args
+    assert delay == mips.MIPS_STABLE_DELAY
+    end_outage()
+    assert _logged(logger, 'info', 'recovered')
+    assert mips._mips_failure_since is None
+
+
 def test_lasting_certificate_alert_mentions_the_clocks(connected) -> None:
     mips, mqtt, _, logger = connected
     _lose_connection(mqtt, CERT_EXPIRED)

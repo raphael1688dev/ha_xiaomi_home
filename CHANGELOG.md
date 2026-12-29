@@ -9,6 +9,7 @@
 - Opening and closing the **Configure** page no longer breaks a pending request to log in again. That login failed with an OAuth error from then on, until Home Assistant was restarted.
 - When LAN control stops, every device on the LAN goes back to its other connection. A device that had been added to the Xiaomi account but not to Home Assistant could stop this halfway.
 - A device whose state changes move from the cloud to the gateway or LAN right after the start no longer gets them from the cloud as well.
+- A cloud or gateway connection that is accepted and closed again seconds later, over and over, is reported in the log after two minutes, with the reason. Until now it left no message at the default log level while the devices kept becoming unavailable. Found through a report by @JoernHoppe in XiaoMi/ha_xiaomi_home#1910.
 
 ### Changed
 - The entry's diagnostics count the devices that are online at the gateway and on the LAN (`gateway_devices_online`, `lan_devices_online`) instead of all known devices.
