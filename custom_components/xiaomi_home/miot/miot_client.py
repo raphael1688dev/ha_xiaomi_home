@@ -1562,14 +1562,18 @@ class MIoTClient:
                 })
         else:
             for did, info in self._device_list_lan.items():
-                if not info.get('online', False):
+                if (
+                    not info.get('online', False)
+                    # Found on the LAN, but not in the integration
+                    or did not in self._device_list_cache
+                ):
                     continue
                 # Update local device info
                 info['online'] = False
                 info['push_available'] = False
                 self.__update_device_msg_sub(did=did)
-                state_old: Optional[bool] = self._device_list_cache.get(
-                    did, {}).get('online', None)
+                state_old: Optional[bool] = self._device_list_cache[did].get(
+                    'online', None)
                 state_new: Optional[bool] = self.__check_device_state(
                     self._device_list_cloud.get(did, {}).get('online', None),
                     self._device_list_gateway.get(
