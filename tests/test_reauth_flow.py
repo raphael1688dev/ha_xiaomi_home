@@ -1,15 +1,19 @@
 """Home Assistant's reauthentication flow for a rejected Xiaomi login."""
 # pylint: disable=protected-access
+import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant import config_entries
+from homeassistant.components import webhook
 from homeassistant.data_entry_flow import AbortFlow
 
 from custom_components.xiaomi_home import config_flow
 from custom_components.xiaomi_home.config_flow import XiaomiMihomeConfigFlow
 from custom_components.xiaomi_home.miot.const import DOMAIN
+from custom_components.xiaomi_home.oauth import async_start_login
+from custom_components.xiaomi_home.options_flow import OptionsFlowHandler
 
 ENTRY_DATA = {
     "virtual_did": "4242", "storage_path": "/tmp/xh", "cloud_server": "cn",
@@ -40,7 +44,6 @@ async def test_reauth_loads_the_entry_and_asks_to_log_in() -> None:
     assert flow._virtual_did == "4242"
     assert flow._oauth_redirect_url_full == ENTRY_DATA["oauth_redirect_url"]
     assert flow._uuid == "u" * 32
-    assert "4242" in flow.hass.data[DOMAIN]
 
 
 def _logged_in_flow(uid: str) -> XiaomiMihomeConfigFlow:
@@ -73,13 +76,58 @@ async def test_reauth_with_another_account_stores_nothing() -> None:
 @pytest.mark.asyncio
 async def test_reauth_with_the_same_account_stores_the_login() -> None:
     flow = _logged_in_flow(uid="1001")
-    with patch.object(config_flow, "webhook_async_unregister") as unreg:
-        await flow._XiaomiMihomeConfigFlow__finish_reauth_login_async()
+    flow._cc_fut_oauth_code = async_start_login(
+        flow.hass, "4242", "state", None)
+    flow._cc_fut_oauth_code.set_result("code")
+    await flow._XiaomiMihomeConfigFlow__finish_reauth_login_async()
 
     flow._miot_storage.update_user_config_async.assert_awaited_once_with(
         uid="1001", cloud_server="cn", config={"auth_info": flow._auth_info})
-    unreg.assert_called_once_with(flow.hass, webhook_id="4242")
+    assert "4242" not in flow.hass.data[webhook.DOMAIN]
     assert flow._miot_http is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("login_open", [False, True])
+@pytest.mark.parametrize("options_login", [False, True])
+async def test_the_configure_dialog_does_not_break_a_pending_reauth(
+        login_open, options_login) -> None:
+    """Closing the CONFIGURE dialog removed the webhook and the data of the
+    login that Home Assistant asked for: the login failed from then on, or
+    its page led nowhere."""
+    flow = _flow()
+    flow.hass.async_create_background_task = (
+        lambda coro, name: asyncio.get_running_loop().create_task(coro))
+    entry = MagicMock(data={**ENTRY_DATA, "home_selected": {}}, options={})
+    options = OptionsFlowHandler(entry)
+    options.hass = flow.hass
+    received = []
+
+    async def check_oauth() -> None:
+        received.append(await flow._cc_get_oauth_code())
+
+    with patch.object(config_flow, "MIoTI18n") as i18n, \
+            patch.object(config_flow, "async_get_clientsession"), \
+            patch.object(config_flow, "MIoTOauthClient") as oauth, \
+            patch.object(flow, "_XiaomiMihomeConfigFlow__check_oauth_async",
+                         check_oauth):
+        i18n.return_value.init_async = AsyncMock()
+        oauth.return_value = MagicMock(state="state")
+        await flow.async_step_reauth(ENTRY_DATA)
+        if login_open:
+            await flow.async_step_oauth()
+        if options_login:
+            options._cc_fut_oauth_code = async_start_login(
+                options.hass, "4242", "state", None)
+        options.async_remove()
+        result = await flow.async_step_oauth()
+
+    assert result["type"] == "progress"
+    await flow.hass.data[webhook.DOMAIN]["4242"].handler(
+        flow.hass, "4242", SimpleNamespace(
+            query={"code": "the-code", "state": "state"}))
+    await flow._cc_task_oauth
+    assert received == ["the-code"]
 
 
 def test_reauth_strings_exist() -> None:

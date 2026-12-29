@@ -5,14 +5,11 @@ Config flow for Xiaomi Home.
 import asyncio
 import traceback
 from typing import Optional
-from aiohttp.hdrs import METH_GET
 import voluptuous as vol
 import logging
 
 from homeassistant import config_entries
 from homeassistant.components.webhook import (
-    async_register as webhook_async_register,
-    async_unregister as webhook_async_unregister,
     async_generate_path as webhook_async_generate_path
 )
 from homeassistant.core import callback
@@ -49,7 +46,7 @@ from .miot.miot_spec import MIoTSpecParser
 from .miot.miot_lan import MIoTLan
 from .network import (
     _check_mqtt_broker, _handle_devices_filter, _handle_network_detect_addr)
-from .oauth import _handle_oauth_webhook
+from .oauth import async_end_login, async_start_login
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -202,7 +199,6 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
 
     async def async_step_init(self, user_input=None):
         self.hass.data.setdefault(DOMAIN, {})
-        self.hass.data[DOMAIN].setdefault(self._virtual_did, {})
         try:
             # MIoT client
             self._miot_client = await get_miot_instance_async(
@@ -288,28 +284,11 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
             if self._cc_task_oauth is None:
                 self._cc_oauth_auth_url = self._miot_oauth.gen_auth_url(
                     redirect_url=self._oauth_redirect_url_full)
-                self.hass.data[DOMAIN][self._virtual_did]['oauth_state'] = (
-                    self._miot_oauth.state)
-                self.hass.data[DOMAIN][self._virtual_did]['i18n'] = (
-                    self._miot_i18n)
                 _LOGGER.info(
                     'async_step_oauth, oauth_url: %s', self._cc_oauth_auth_url)
-                webhook_async_unregister(
-                    self.hass, webhook_id=self._virtual_did)
-                webhook_async_register(
-                    self.hass,
-                    domain=DOMAIN,
-                    name='oauth redirect url webhook',
-                    webhook_id=self._virtual_did,
-                    handler=_handle_oauth_webhook,
-                    allowed_methods=(METH_GET,),
-                )
-                self._cc_fut_oauth_code = self.hass.data[DOMAIN][
-                    self._virtual_did].get('fut_oauth_code', None)
-                if self._cc_fut_oauth_code is None:
-                    self._cc_fut_oauth_code = self._main_loop.create_future()
-                    self.hass.data[DOMAIN][self._virtual_did][
-                        'fut_oauth_code'] = self._cc_fut_oauth_code
+                self._cc_fut_oauth_code = async_start_login(
+                    self.hass, self._virtual_did, self._miot_oauth.state,
+                    self._miot_i18n)
                 self._cc_task_oauth = (
                     self._config_entry.async_create_background_task(
                         self.hass, self.__check_oauth_async(),
@@ -385,7 +364,7 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
             self._auth_info = auth_info
 
         # Auth success, unregister oauth webhook
-        webhook_async_unregister(self.hass, webhook_id=self._virtual_did)
+        async_end_login(self.hass, self._virtual_did, self._cc_fut_oauth_code)
         _LOGGER.info(
             '__check_oauth_async, webhook.async_unregister: %s',
             self._virtual_did)
@@ -399,11 +378,7 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
         """
         if not self._virtual_did or self.hass is None:
             return
-        webhook_async_unregister(self.hass, webhook_id=self._virtual_did)
-        flow_data = self.hass.data.get(DOMAIN, {}).pop(self._virtual_did, None)
-        fut = (flow_data or {}).get('fut_oauth_code')
-        if fut is not None and not fut.done():
-            fut.cancel()
+        async_end_login(self.hass, self._virtual_did, self._cc_fut_oauth_code)
 
     # Show setup error message
     async def async_step_oauth_error(self, user_input=None):

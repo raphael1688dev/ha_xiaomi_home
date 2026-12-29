@@ -9,7 +9,6 @@ import secrets
 import traceback
 from collections.abc import Mapping
 from typing import Any, Optional
-from aiohttp.hdrs import METH_GET
 import voluptuous as vol
 import logging
 
@@ -17,8 +16,6 @@ from homeassistant import config_entries
 from homeassistant.components import zeroconf
 from homeassistant.components.zeroconf import HaAsyncZeroconf
 from homeassistant.components.webhook import (
-    async_register as webhook_async_register,
-    async_unregister as webhook_async_unregister,
     async_generate_path as webhook_async_generate_path
 )
 from homeassistant.core import callback
@@ -55,7 +52,7 @@ from .miot.miot_i18n import MIoTI18n
 from .miot.miot_network import MIoTNetwork
 
 from .options_flow import OptionsFlowHandler
-from .oauth import _handle_oauth_webhook
+from .oauth import async_end_login, async_start_login
 from .network import (
     _check_mqtt_broker, _handle_devices_filter, _handle_network_detect_addr)
 
@@ -160,7 +157,6 @@ class XiaomiMihomeConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self.hass.data.setdefault(DOMAIN, {})
         if not self._virtual_did:
             self._virtual_did = str(secrets.randbits(64))
-            self.hass.data[DOMAIN].setdefault(self._virtual_did, {})
         if not self._storage_path:
             self._storage_path = self.hass.config.path('.storage', DOMAIN)
         # MIoT storage
@@ -409,28 +405,11 @@ class XiaomiMihomeConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     session=async_get_clientsession(self.hass))
                 self._cc_oauth_auth_url = miot_oauth.gen_auth_url(
                     redirect_url=self._oauth_redirect_url_full)
-                self.hass.data[DOMAIN][self._virtual_did]['oauth_state'] = (
-                    miot_oauth.state)
-                self.hass.data[DOMAIN][self._virtual_did]['i18n'] = (
-                    self._miot_i18n)
                 _LOGGER.info(
                     'async_step_oauth, oauth_url: %s', self._cc_oauth_auth_url)
-                webhook_async_unregister(
-                    self.hass, webhook_id=self._virtual_did)
-                webhook_async_register(
-                    self.hass,
-                    domain=DOMAIN,
-                    name='oauth redirect url webhook',
-                    webhook_id=self._virtual_did,
-                    handler=_handle_oauth_webhook,
-                    allowed_methods=(METH_GET,),
-                )
-                self._cc_fut_oauth_code = self.hass.data[DOMAIN][
-                    self._virtual_did].get('fut_oauth_code', None)
-                if not self._cc_fut_oauth_code:
-                    self._cc_fut_oauth_code = self._main_loop.create_future()
-                    self.hass.data[DOMAIN][self._virtual_did][
-                        'fut_oauth_code'] = self._cc_fut_oauth_code
+                self._cc_fut_oauth_code = async_start_login(
+                    self.hass, self._virtual_did, miot_oauth.state,
+                    self._miot_i18n)
                 _LOGGER.info(
                     'async_step_oauth, webhook.async_register: %s',
                     self._virtual_did)
@@ -666,7 +645,7 @@ class XiaomiMihomeConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         await self._cc_get_mihome_cert()
 
         # Auth success, unregister oauth webhook
-        webhook_async_unregister(self.hass, webhook_id=self._virtual_did)
+        async_end_login(self.hass, self._virtual_did, self._cc_fut_oauth_code)
         if self._miot_http:
             await self._miot_http.deinit_async()
             self._miot_http = None
@@ -683,17 +662,12 @@ class XiaomiMihomeConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """
         if not self._virtual_did or self.hass is None:
             return
-        webhook_async_unregister(self.hass, webhook_id=self._virtual_did)
-        flow_data = self.hass.data.get(DOMAIN, {}).pop(self._virtual_did, None)
-        fut = (flow_data or {}).get('fut_oauth_code')
-        if fut is not None and not fut.done():
-            fut.cancel()
+        async_end_login(self.hass, self._virtual_did, self._cc_fut_oauth_code)
 
     async def async_step_reauth(self, entry_data: Mapping[str, Any]):
         """Log in again after Xiaomi rejected the stored login."""
         self.hass.data.setdefault(DOMAIN, {})
         self._virtual_did = entry_data['virtual_did']
-        self.hass.data[DOMAIN].setdefault(self._virtual_did, {})
         self._storage_path = entry_data['storage_path']
         self._miot_storage = self.hass.data[DOMAIN].get('miot_storage', None)
         if not self._miot_storage:
@@ -744,7 +718,7 @@ class XiaomiMihomeConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             raise AbortFlow(reason='storage_error', description_placeholders={
                 'error': 'save login error'})
         await self._cc_get_mihome_cert()
-        webhook_async_unregister(self.hass, webhook_id=self._virtual_did)
+        async_end_login(self.hass, self._virtual_did, self._cc_fut_oauth_code)
         await self._miot_http.deinit_async()
         self._miot_http = None
 

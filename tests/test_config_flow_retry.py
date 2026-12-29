@@ -4,9 +4,11 @@ import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from homeassistant.components import webhook
 
 from custom_components.xiaomi_home.config_flow import XiaomiMihomeConfigFlow
 from custom_components.xiaomi_home.miot.const import DOMAIN
+from custom_components.xiaomi_home.oauth import async_start_login
 from custom_components.xiaomi_home.options_flow import OptionsFlowHandler
 
 
@@ -46,34 +48,34 @@ async def test_setup_error_sets_the_error_text() -> None:
     """Without it, oauth_error called the oauth step again, in a loop."""
     flow = XiaomiMihomeConfigFlow()
     flow.hass = MagicMock()
-    flow.hass.data = {}  # the virtual device's data is missing: KeyError
     flow._miot_oauth = None
-    flow._virtual_did = "123"
     flow.async_show_progress_done = MagicMock(return_value="done")
 
-    await flow.async_step_oauth()
+    with patch("custom_components.xiaomi_home.config_flow.MIoTOauthClient",
+               side_effect=KeyError):
+        await flow.async_step_oauth()
 
-    assert flow._cc_config_rc
+    assert flow._cc_config_rc == "KeyError"
 
 
+@pytest.mark.asyncio
 @pytest.mark.parametrize("flow_cls", [
     XiaomiMihomeConfigFlow, OptionsFlowHandler])
-def test_ended_flow_unregisters_its_webhook(flow_cls) -> None:
+async def test_ended_flow_unregisters_its_webhook(flow_cls) -> None:
     """A flow that was closed or aborted left the OAuth webhook registered
     and its data, with a pending future, in hass.data."""
     flow = object.__new__(flow_cls)
     flow._virtual_did = "4242"
     flow.hass = MagicMock()
-    fut = MagicMock()
-    fut.done.return_value = False
-    flow.hass.data = {DOMAIN: {"4242": {"fut_oauth_code": fut},
-                               "other": {}}}
-    with patch(f"{flow_cls.__module__}.webhook_async_unregister") as unreg:
-        flow.async_remove()
+    flow.hass.data = {DOMAIN: {"other": {}}}
+    fut = flow._cc_fut_oauth_code = async_start_login(
+        flow.hass, "4242", "state", None)
+    assert "4242" in flow.hass.data[webhook.DOMAIN]
+    flow.async_remove()
 
-    unreg.assert_called_once_with(flow.hass, webhook_id="4242")
+    assert "4242" not in flow.hass.data[webhook.DOMAIN]
     assert flow.hass.data[DOMAIN] == {"other": {}}
-    fut.cancel.assert_called_once()
+    assert fut.cancelled()
 
 
 def test_flow_without_virtual_device_has_nothing_to_remove() -> None:
@@ -81,6 +83,6 @@ def test_flow_without_virtual_device_has_nothing_to_remove() -> None:
     flow._virtual_did = ""
     flow.hass = MagicMock()
     with patch("custom_components.xiaomi_home.config_flow."
-               "webhook_async_unregister") as unreg:
+               "async_end_login") as end_login:
         flow.async_remove()
-    unreg.assert_not_called()
+    end_login.assert_not_called()
