@@ -211,6 +211,9 @@ LAN control translates MIoT property writes into MIIO commands in Python, but on
 ### 3. Behavior that fixes depend on
 - Local-mode property polling asks the central hub gateway before LAN, except for `LAN_FIRST_MODELS`.
 - `remove_device_async` also removes the device from memory, so a deleted device does not come back.
+- Registry entries are removed by domain and unique ID (`_async_remove_from_registry` in `__init__.py`). A boolean property has the same unique ID as a `binary_sensor` and as a text `sensor`, and an action as `notify`, `text` and `button`; removing the entity in use deletes the helpers built on it.
+- Every property in the refresh queue has one source at a time (`MIoTClient.refresh_prop_source`); the cloud, gateway and LAN readers take only their own.
+- The config and options flow wait for a login through `async_start_login` and `async_end_login` in `oauth.py`, because two dialogs of one entry can wait at the same webhook.
 - `miot_device.py` rejects malformed optional services.
 - `light.py` keeps modes and brightness levels in one `_effect_map`, so neither overwrites the other.
 - `fan.py` uses the `_is_turning_on` flag, so concurrent commands do not send power-on twice.

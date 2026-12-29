@@ -1,4 +1,18 @@
 # CHANGELOG
+## Unreleased
+### Fixed
+- Restarting Home Assistant no longer deletes helpers that use a binary sensor of this integration. An on/off property can be shown as a binary sensor or as text. At every start the integration removed the form that is not in use, and took the other one with it. The entity came back at once with its ID, name and area, so nothing seemed wrong, but Home Assistant deletes a helper when its source entity is removed: a History Stats or Statistics helper on such a binary sensor was gone after each restart. Please create the helpers that were lost this way again. The feed button of pet feeders was removed and created again in the same way.
+- Actions that need input values have their **Notify** entity again without **Action Debug Mode**, as the README describes and as in the official integration. Since `20260530r22` they had it only in that mode.
+- Devices that the central hub gateway lists but cannot read get their values at start when **Polling Priority** is **Local First**, or over the LAN in **Pure Local** mode. Their properties were given up after three tries at the gateway while other devices were still being read, before the cloud or the LAN was asked, so their entities stayed Unknown until the device reported a change. With **Local First**, a gateway device that does not answer no longer holds up the others either, because the cloud reads it instead.
+- When the Xiaomi cloud does not answer, the gateway and LAN take over after the first request. Until now each property that they read waited 30 seconds for the cloud first.
+- The connection to the Xiaomi cloud comes back by itself in two more cases: when the login had to be renewed while the network was only just returning, for example after a restart of the router, and when the network returned while the old connection was still closing. In both cases state changes stopped arriving from the cloud until the network changed again or Home Assistant was restarted.
+- Opening and closing the **Configure** page no longer breaks a pending request to log in again. That login failed with an OAuth error from then on, until Home Assistant was restarted.
+- When LAN control stops, every device on the LAN goes back to its other connection. A device that had been added to the Xiaomi account but not to Home Assistant could stop this halfway.
+- A device whose state changes move from the cloud to the gateway or LAN right after the start no longer gets them from the cloud as well.
+
+### Changed
+- The entry's diagnostics count the devices that are online at the gateway and on the LAN (`gateway_devices_online`, `lan_devices_online`) instead of all known devices.
+
 ## v0.5.40 (Mod)
 ### Fixed
 - The speaker `xiaomi.wifispeaker.l06a` gets a media player. Its device spec says that the playing state is only pushed and cannot be read, so the media player was not created. The spec rules now correct this, as they already did for `l04m`, `lx04`, `lx06` and `x08c`. The media player replaces the playing state sensor and the Play, Pause, Next and Previous buttons of this speaker, so automations that use those need the media player instead. Contributed by @gdjsnjachdn-lang in XiaoMi/ha_xiaomi_home#1915, tested there on two speakers.
