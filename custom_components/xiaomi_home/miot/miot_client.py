@@ -53,8 +53,10 @@ def _is_transient_error(err: Exception) -> bool:
 
 REFRESH_PROPS_DELAY = 0.2
 REFRESH_PROPS_RETRY_DELAY = 3
-# Reads of one queued property before it is given up
+# Failed reads of one queued property before it is given up
 REFRESH_PROPS_MAX_ATTEMPTS = 3
+# Retries in a row in which nothing can be read before the refresh stops
+REFRESH_PROPS_MAX_IDLE_RETRIES = 3
 REFRESH_CLOUD_DEVICES_DELAY = 6
 REFRESH_CLOUD_DEVICES_RETRY_DELAY = 60
 # A central hub gateway must stay disconnected this long before the
@@ -159,12 +161,15 @@ class MIoTClient:
     _refresh_props_timer: Optional[asyncio.TimerHandle]
     # Consecutive refresh cycles in which no reader could take any property
     _refresh_props_retry_count: int
-    # Failed reads per queued property
-    _refresh_props_attempts: dict[str, int]
-    # Properties the cloud did not return, left to the gateway or LAN
-    _refresh_props_cloud_missed: set[str]
+    # The source of every failed read, per queued property
+    _refresh_props_failed: dict[str, list[str]]
+    # (source, did) of the gateway and LAN reads that failed since the queue
+    # was last empty
+    _refresh_props_failed_routes: set[tuple[str, str]]
     # Whether any reader took a property in the current refresh cycle
     _refresh_props_attempted: bool
+    # The refresh goes on without the cloud until then (time.monotonic)
+    _refresh_props_cloud_resume: float
 
     # Persistence notify handler, params: notify_id, title, message
     _persistence_notify: Callable[[str, Optional[str], Optional[str]], None]
@@ -245,9 +250,10 @@ class MIoTClient:
         self._refresh_props_list = {}
         self._refresh_props_timer = None
         self._refresh_props_retry_count = 0
-        self._refresh_props_attempts = {}
-        self._refresh_props_cloud_missed = set()
+        self._refresh_props_failed = {}
+        self._refresh_props_failed_routes = set()
         self._refresh_props_attempted = False
+        self._refresh_props_cloud_resume = 0
 
         self._persistence_notify = None
         self._on_auth_rejected = None
@@ -411,8 +417,7 @@ class MIoTClient:
             self._refresh_props_timer = None
         self._refresh_props_list.clear()
         self._refresh_props_retry_count = 0
-        self._refresh_props_attempts.clear()
-        self._refresh_props_cloud_missed.clear()
+        self._refresh_props_failed.clear()
         # Cloud mips (None when init_async failed before creating it)
         if self._mips_cloud:
             self._mips_cloud.unsub_mips_state(
@@ -627,49 +632,114 @@ class MIoTClient:
     def refresh_props_list(self) -> dict:
         return self._refresh_props_list
 
-    @property
-    def refresh_props_cloud_missed(self) -> set[str]:
-        """Queued properties the cloud refresh leaves to the local readers."""
-        return self._refresh_props_cloud_missed
+    def refresh_prop_source(self, key: str) -> Optional[str]:
+        """Where a queued property is read next: cloud, gateway or lan.
+
+        A property has one source at a time, so what one source cannot read
+        does not wait behind what another one reads. It is the source that
+        can reach the device now with the fewest failed reads of this
+        property, then without a failed read of the device's other
+        properties, then in the order of the control mode and the polling
+        priority. None when nothing can read it now.
+        """
+        did = key.split('|', 1)[0]
+        failed = self._refresh_props_failed.get(key, [])
+        return min(
+            (source for source in self.__refresh_sources()
+             if self.__can_refresh(source, did)
+             and (source not in failed
+                  or self.__can_refresh_again(source, did, failed))),
+            key=lambda source: (
+                failed.count(source),
+                (source, did) in self._refresh_props_failed_routes),
+            default=None)
 
     def refresh_prop_done(self, key: str) -> None:
-        """A queued property was read; forget its retry state."""
+        """A queued property was read; forget its failed reads."""
         self._refresh_props_attempted = True
-        self.__forget_refresh_prop(key)
+        self._refresh_props_failed.pop(key, None)
 
-    def refresh_prop_failed(
-        self, key: str, params: dict, cloud_miss: bool = False
-    ) -> None:
-        """Queue a property again after a failed read.
-
-        Each property gets REFRESH_PROPS_MAX_ATTEMPTS reads of its own; the
-        cycle limit used to be shared, so properties still waiting for their
-        first read were cleared with the ones that kept failing. A property
-        the cloud did not return (cloud_miss) stays queued for the gateway or
-        LAN when one of them can read the device, and the cloud refresh
-        skips it from then on.
-        """
+    def refresh_prop_failed(self, key: str, params: dict, source: str) -> None:
+        """A source did not return a queued property: queue it again, unless
+        no source is left for it."""
         self._refresh_props_attempted = True
-        if cloud_miss:
-            if (
-                self._ctrl_mode == CtrlMode.CLOUD
-                or not self._lan_manager.can_refresh(params['did'])
-            ):
-                self.__forget_refresh_prop(key)
-                return
-            self._refresh_props_cloud_missed.add(key)
-        attempts = self._refresh_props_attempts.get(key, 0) + 1
-        if attempts >= REFRESH_PROPS_MAX_ATTEMPTS:
-            _LOGGER.debug(
-                'refresh prop given up after %d attempts, %s', attempts, key)
-            self.__forget_refresh_prop(key)
+        self._refresh_props_failed.setdefault(key, []).append(source)
+        if source != 'cloud':
+            # The gateway and LAN read one property per device and cycle, and
+            # a read without an answer takes 6 s. Let another source read
+            # the rest of the device, if there is one
+            self._refresh_props_failed_routes.add((source, params['did']))
+        if self.__is_refresh_given_up(key):
+            _LOGGER.debug('refresh prop given up, %s, %s', key,
+                          self._refresh_props_failed.pop(key))
             return
-        self._refresh_props_attempts[key] = attempts
         self._refresh_props_list[key] = params
 
-    def __forget_refresh_prop(self, key: str) -> None:
-        self._refresh_props_attempts.pop(key, None)
-        self._refresh_props_cloud_missed.discard(key)
+    def refresh_cloud_failed(self, duration: float) -> None:
+        """A cloud refresh request failed as a whole after this many seconds.
+
+        The gateway and LAN go on alone for as long. A request that times
+        out takes 30 s; asking again in every cycle would hold up each of
+        their reads.
+        """
+        self._refresh_props_cloud_resume = time.monotonic() + max(
+            duration, REFRESH_PROPS_RETRY_DELAY)
+
+    def __refresh_sources(self) -> tuple[str, ...]:
+        """The sources of the control mode, the preferred one first."""
+        if self._ctrl_mode == CtrlMode.LOCAL:
+            return ('gateway', 'lan')
+        if self._ctrl_mode == CtrlMode.CLOUD:
+            return ('cloud',)
+        if self._entry_data.get('poll_priority', 'cloud_first') == (
+                'local_first'):
+            return ('gateway', 'lan', 'cloud')
+        return ('cloud', 'gateway', 'lan')
+
+    def __can_refresh(self, source: str, did: str) -> bool:
+        """Whether a source can read a device now (see get_prop_async)."""
+        if source == 'cloud':
+            return (self._network.network_status
+                    and time.monotonic() >= self._refresh_props_cloud_resume)
+        if source == 'lan':
+            return (self._miot_lan.init_done
+                    and self._device_list_lan.get(did, {}).get('online', False))
+        device_gw = self._device_list_gateway.get(did, {})
+        return (device_gw.get('online', False)
+                and device_gw.get('specv2_access', False)
+                and device_gw.get('group_id', None) in self._mips_local
+                and not self.prefers_lan(did))
+
+    def __can_refresh_again(
+        self, source: str, did: str, failed: list[str]
+    ) -> bool:
+        """Whether a source may read a property that it failed to read.
+
+        What the cloud leaves out it leaves out again, except for a model
+        with a request limit, which fails now and then even within it.
+        """
+        return len(failed) < REFRESH_PROPS_MAX_ATTEMPTS and (
+            source != 'cloud'
+            or self._cloud_manager.props_limit(did) is not None)
+
+    def __is_refresh_given_up(self, key: str) -> bool:
+        """Whether a property failed for good.
+
+        It did after REFRESH_PROPS_MAX_ATTEMPTS failed reads, or when the
+        cloud left it out, and no source is left to ask. The cloud can be
+        left while it is paused or the network is down, and a gateway while
+        it has not sent its device list.
+        """
+        failed = self._refresh_props_failed.get(key, [])
+        if (
+            ('cloud' not in failed and len(failed) < REFRESH_PROPS_MAX_ATTEMPTS)
+            or self.refresh_prop_source(key) is not None
+            or ('cloud' in self.__refresh_sources() and 'cloud' not in failed)
+        ):
+            return False
+        device_gw = self._device_list_gateway.get(key.split('|', 1)[0], {})
+        return (device_gw.get('group_id', None) not in self._mips_local
+                or 'specv2_access' in device_gw)
 
     @property
     def persistent_notify(self) -> Callable:
@@ -928,15 +998,13 @@ class MIoTClient:
         if did not in self._device_list_cache:
             raise MIoTClientError(f'did not exist, {did}')
         key: str = f'{did}|{siid}|{piid}'
-        if key in self._refresh_props_list:
-            return
-        self._refresh_props_list[key] = {
-            'did': did, 'siid': siid, 'piid': piid}
-        if self._refresh_props_timer:
-            return
-        self._refresh_props_timer = self._main_loop.call_later(
-            REFRESH_PROPS_DELAY, lambda: self._create_tracked_task(
-                self.__refresh_props_handler()))
+        # What failed before may work now, for example when the device came
+        # online meanwhile
+        self._refresh_props_failed.pop(key, None)
+        self._refresh_props_list.setdefault(
+            key, {'did': did, 'siid': siid, 'piid': piid})
+        if not self._refresh_props_timer:
+            self.__schedule_refresh_props(REFRESH_PROPS_DELAY)
 
     async def get_prop_async(self, did: str, siid: int, piid: int) -> Any:
         if did not in self._device_list_cache:
@@ -1593,6 +1661,8 @@ class MIoTClient:
         if did not in self._device_list_cache:
             return
         self.__update_device_msg_sub(did=did)
+        if lan_state_new:
+            self.__resume_refresh_props()
         if lan_state_new == self._device_list_cache[did].get('online', False):
             return
         state_old: Optional[bool] = self._device_list_cache[did].get(
@@ -1852,6 +1922,8 @@ class MIoTClient:
                 # Device offline
                 if device_old:
                     device_old['online'] = False
+                    # The key says that the gateway sent its device list
+                    device_old.setdefault('specv2_access', False)
             # Update cache group_id
             info['group_id'] = group_id
             if (gw_state_old == gw_state_new) and (not gw_state_new):
@@ -1895,6 +1967,7 @@ class MIoTClient:
                 sub.handler(
                     did, MIoTDeviceState.ONLINE if state_new
                     else MIoTDeviceState.OFFLINE, sub.handler_ctx)
+        self.__resume_refresh_props()
 
     @final
     async def __refresh_gw_devices_with_group_id_async(
@@ -1991,80 +2064,80 @@ class MIoTClient:
 
     @final
     async def __refresh_props_handler(self) -> None:
+        """Let every source read its queued properties, then schedule the
+        next cycle."""
         if not self._refresh_props_list:
+            self._refresh_props_timer = None
             return
 
-        handled = False
+        delivered = False
         self._refresh_props_attempted = False
-
-        # Determine execution order based on ctrl_mode and poll_priority
-        if self._ctrl_mode == CtrlMode.LOCAL:
-            handlers = [
-                self._lan_manager.refresh_props_from_gw,
-                self._lan_manager.refresh_props_from_lan
-            ]
-        elif self._ctrl_mode == CtrlMode.CLOUD:
-            handlers = [self._cloud_manager.refresh_props]
-        else: # AUTO
-            if self._entry_data.get('poll_priority',
-                                    'cloud_first') == 'local_first':
-                handlers = [
-                    self._lan_manager.refresh_props_from_gw,
-                    self._lan_manager.refresh_props_from_lan,
-                    self._cloud_manager.refresh_props
-                ]
-            else: # cloud_first
-                handlers = [
-                    self._cloud_manager.refresh_props,
-                    self._lan_manager.refresh_props_from_gw,
-                    self._lan_manager.refresh_props_from_lan
-                ]
-
-        for handler in handlers:
+        for source in self.__refresh_sources():
             try:
-                handled = await handler()
+                if source == 'cloud':
+                    read = await self._cloud_manager.refresh_props()
+                elif source == 'gateway':
+                    read = await self._lan_manager.refresh_props_from_gw()
+                else:
+                    read = await self._lan_manager.refresh_props_from_lan()
             except Exception as err:  # pylint: disable=broad-exception-caught
                 # Leaving here would keep _refresh_props_timer set and stop
                 # every later refresh; count it as a failed attempt instead
-                _LOGGER.warning('refresh props failed, %s, %r',
-                                getattr(handler, '__name__', handler), err)
-                handled = False
-            if handled:
+                _LOGGER.warning('refresh props failed, %s, %r', source, err)
+                continue
+            delivered = delivered or read
+            if read and source == 'cloud':
+                # Its next request reads up to 150 properties, the gateway
+                # and LAN read one per device
                 break
 
-        if handled:
+        if delivered or self._refresh_props_attempted:
             self._refresh_props_retry_count = 0
-            self.__schedule_refresh_props(REFRESH_PROPS_DELAY)
+            self.__schedule_refresh_props(
+                REFRESH_PROPS_DELAY if delivered
+                else REFRESH_PROPS_RETRY_DELAY)
             return
 
-        if self._refresh_props_attempted:
-            # Reads failed: each property counts its own attempts
-            self._refresh_props_retry_count = 0
-        elif self._refresh_props_retry_count >= 3:
-            # No reader could take any queued property (LAN not ready, no
-            # network, no route) for three cycles in a row
-            self._refresh_props_list = {}
-            self._refresh_props_attempts.clear()
-            self._refresh_props_cloud_missed.clear()
-            self._refresh_props_retry_count = 0
-            if self._refresh_props_timer:
-                self._refresh_props_timer.cancel()
-                self._refresh_props_timer = None
-            _LOGGER.debug('refresh props failed, retry count exceed')
-            return
-        else:
+        # Nothing can be read, or only by the cloud, whose request failed.
+        # No other read waits for it now, so the retry asks it again
+        self._refresh_props_cloud_resume = 0
+        if self._refresh_props_retry_count < REFRESH_PROPS_MAX_IDLE_RETRIES:
             self._refresh_props_retry_count += 1
             _LOGGER.debug('refresh props failed, retry, %s',
                           self._refresh_props_retry_count)
-        self.__schedule_refresh_props(REFRESH_PROPS_RETRY_DELAY)
+            self.__schedule_refresh_props(REFRESH_PROPS_RETRY_DELAY)
+            return
+
+        # Stop. Drop what the cloud fails to answer. What has no source yet
+        # stays queued until one comes (__resume_refresh_props), for example
+        # in local control mode while the gateway is still connecting
+        self._refresh_props_list = {
+            key: params for key, params in self._refresh_props_list.items()
+            if self.refresh_prop_source(key) is None
+            and not self.__is_refresh_given_up(key)}
+        self._refresh_props_failed = {
+            key: failed for key, failed in self._refresh_props_failed.items()
+            if key in self._refresh_props_list}
+        self._refresh_props_failed_routes.clear()
+        self._refresh_props_retry_count = 0
+        self._refresh_props_timer = None
+        _LOGGER.debug('refresh props failed, retry count exceed, %d queued',
+                      len(self._refresh_props_list))
 
     def __schedule_refresh_props(self, delay: float) -> None:
         if not self._refresh_props_list:
             self._refresh_props_timer = None
+            self._refresh_props_failed_routes.clear()
             return
         self._refresh_props_timer = self._main_loop.call_later(
             delay, lambda: self._create_tracked_task(
                 self.__refresh_props_handler()))
+
+    def __resume_refresh_props(self) -> None:
+        """A source can reach more devices: read what waited for it."""
+        self._refresh_props_retry_count = 0
+        if not self._refresh_props_timer:
+            self.__schedule_refresh_props(REFRESH_PROPS_DELAY)
 
     @final
     def __show_client_error_notify(

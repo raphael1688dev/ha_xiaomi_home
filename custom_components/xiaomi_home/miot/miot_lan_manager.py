@@ -1,7 +1,7 @@
 """Property refresh through the central hub gateway and LAN control."""
 import asyncio
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Callable, Coroutine
 
 from .const import PROP_MSG_POLLED
 
@@ -16,133 +16,55 @@ class MIoTLanManager:
     def __init__(self, client: 'MIoTClient') -> None:
         self.client = client
 
-    def can_refresh(self, did: str) -> bool:
-        """Whether the gateway or LAN refresh can read this device.
-
-        The same routing checks the two readers below use; LAN readiness is
-        left out, the refresh cycle waits for it.
-        """
-        device_gw = self.client.device_list_gateway.get(did, None)
-        if device_gw and self.client.mips_local.get(
-                device_gw.get('group_id'), None):
-            return True
-        return did in self.client.device_list_lan
-
     async def refresh_props_from_lan(self) -> bool:
-        if not self.client.miot_lan.init_done:
-            return False
-        request_list = {}
-        futures = []
-        task_keys = []
-        for key in list(self.client.refresh_props_list.keys()):
-            did = key.split('|')[0]
-            if any(k.startswith(f'{did}|') for k in task_keys):
-                continue
-            if did not in self.client.device_list_lan:
-                continue
-            params = self.client.refresh_props_list.pop(key)
-            if not isinstance(params, dict) or not all(
-                    key in params for key in ('did', 'siid', 'piid')):
-                continue
-            clean_param = {
-                'did': params['did'],
-                'siid': params['siid'],
-                'piid': params['piid'],
-            }
-            request_list[key] = clean_param
-            task_keys.append(key)
-            futures.append(self.client.miot_lan.get_prop_async(
-                did=did, siid=params['siid'], piid=params['piid'],
-                timeout_ms=6000))
-
-        if not futures:
-            return False
-
-        results = await asyncio.gather(*futures, return_exceptions=True)
-        succeed_once = False
-        failed_requests = {}
-        for key, result in zip(task_keys, results):
-            if result is None or isinstance(result, Exception):
-                failed_requests[key] = request_list[key]
-                continue
-            param = request_list[key]
-            self.client.on_prop_msg(
-                params={
-                    'did': param['did'],
-                    'siid': param['siid'],
-                    'piid': param['piid'],
-                    'value': result,
-                    PROP_MSG_POLLED: True},
-                ctx=None)
-            succeed_once = True
-            self.client.refresh_prop_done(key)
-
-        if failed_requests:
-            _LOGGER.debug(
-                'refresh props failed, lan, %s', list(failed_requests.keys()))
-            for key, params in failed_requests.items():
-                self.client.refresh_prop_failed(key, params)
-
-        return succeed_once
+        return await self.__refresh_props(
+            'lan', self.client.miot_lan.get_prop_async)
 
     async def refresh_props_from_gw(self) -> bool:
-        if not self.client.mips_local or not self.client.device_list_gateway:
-            return False
-        request_list = {}
-        futures = []
-        task_keys = []
-        for key in list(self.client.refresh_props_list.keys()):
-            did = key.split('|')[0]
-            if any(k.startswith(f'{did}|') for k in task_keys):
-                continue
-            device_gw = self.client.device_list_gateway.get(did, None)
-            if not device_gw or self.client.prefers_lan(did):
-                continue
-            mips_gw = self.client.mips_local.get(device_gw['group_id'], None)
-            if not mips_gw:
-                _LOGGER.error('mips gateway not exist, %s', key)
-                continue
-            params = self.client.refresh_props_list.pop(key)
-            if not isinstance(params, dict) or not all(
-                    key in params for key in ('did', 'siid', 'piid')):
-                continue
-            clean_param = {
-                'did': params['did'],
-                'siid': params['siid'],
-                'piid': params['piid'],
-            }
-            request_list[key] = clean_param
-            task_keys.append(key)
-            futures.append(mips_gw.get_prop_async(
-                did=did, siid=params['siid'], piid=params['piid'],
-                timeout_ms=6000))
+        return await self.__refresh_props('gateway', self.__get_prop_from_gw)
 
-        if not futures:
+    async def __get_prop_from_gw(self, did: str, **kwargs: Any) -> Any:
+        group_id: str = self.client.device_list_gateway[did]['group_id']
+        return await self.client.mips_local[group_id].get_prop_async(
+            did=did, **kwargs)
+
+    async def __refresh_props(
+        self, source: str, read: Callable[..., Coroutine[Any, Any, Any]]
+    ) -> bool:
+        """Read the first queued property of every device whose turn it is at
+        this source. Return whether any of them was read."""
+        requests: dict[str, dict] = {}
+        dids: set[str] = set()
+        for key in list(self.client.refresh_props_list):
+            did = key.split('|', 1)[0]
+            # One property per device: several at a time can upset a device
+            if did in dids or self.client.refresh_prop_source(key) != source:
+                continue
+            dids.add(did)
+            requests[key] = self.client.refresh_props_list.pop(key)
+        if not requests:
             return False
 
-        results = await asyncio.gather(*futures, return_exceptions=True)
-        succeed_once = False
-        failed_requests = {}
-        for key, result in zip(task_keys, results):
-            if result is None or isinstance(result, Exception):
-                failed_requests[key] = request_list[key]
+        results = await asyncio.gather(
+            *(read(did=params['did'], siid=params['siid'],
+                   piid=params['piid'], timeout_ms=6000)
+              for params in requests.values()),
+            return_exceptions=True)
+        failed: list[str] = []
+        for (key, params), result in zip(requests.items(), results):
+            if result is None or isinstance(result, BaseException):
+                failed.append(key)
+                self.client.refresh_prop_failed(key, params, source)
                 continue
-            param = request_list[key]
             self.client.on_prop_msg(
                 params={
-                    'did': param['did'],
-                    'siid': param['siid'],
-                    'piid': param['piid'],
+                    'did': params['did'],
+                    'siid': params['siid'],
+                    'piid': params['piid'],
                     'value': result,
                     PROP_MSG_POLLED: True},
                 ctx=None)
-            succeed_once = True
             self.client.refresh_prop_done(key)
-
-        if failed_requests:
-            _LOGGER.debug(
-                'refresh props failed, gw, %s', list(failed_requests.keys()))
-            for key, params in failed_requests.items():
-                self.client.refresh_prop_failed(key, params)
-
-        return succeed_once
+        if failed:
+            _LOGGER.debug('refresh props failed, %s, %s', source, failed)
+        return len(failed) < len(requests)

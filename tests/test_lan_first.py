@@ -98,19 +98,18 @@ async def test_the_gateway_refresh_leaves_a_lan_first_device_to_the_lan(
 ) -> None:
     client = _client()
     key = f"{DID}|2|1"
-    queue = {key: {"did": DID, "siid": 2, "piid": 1}}
-    refresh = MagicMock(
-        refresh_props_list=queue,
-        device_list_gateway=client._device_list_gateway,
-        device_list_lan=client._device_list_lan,
-        mips_local=client._mips_local, miot_lan=client._miot_lan,
-        prefers_lan=client.prefers_lan)
-    manager = MIoTLanManager(refresh)
+    client._refresh_props_list = {
+        key: {"did": DID, "siid": 2, "piid": 1}}
+    client._refresh_props_failed = {}
+    client._refresh_props_failed_routes = set()
+    client._network = MagicMock(network_status=False)
+    client.on_prop_msg = MagicMock()
+    manager = MIoTLanManager(client)
 
     assert not await manager.refresh_props_from_gw()
-    assert key in queue
+    assert key in client._refresh_props_list
     client._mips_local["g1"].get_prop_async.assert_not_called()
 
     assert await manager.refresh_props_from_lan()
-    refresh.on_prop_msg.assert_called_once()
-    assert refresh.on_prop_msg.call_args.kwargs["params"]["value"] is True
+    client.on_prop_msg.assert_called_once()
+    assert client.on_prop_msg.call_args.kwargs["params"]["value"] is True

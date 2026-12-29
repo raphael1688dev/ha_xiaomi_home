@@ -15,8 +15,7 @@ from custom_components.xiaomi_home.miot.miot_cloud import MIoTHttpClient
 async def test_lan_manager_coroutine_safety() -> None:
     """Test that MIoTLanManager does not leak coroutines on failure."""
     client = MagicMock()
-    client.miot_lan.init_done = True
-    client.device_list_lan = {"dev1": {"ip": "192.168.1.100"}}
+    client.refresh_prop_source.return_value = "lan"
     client.refresh_props_list = {
         "dev1|2|1": {"did": "dev1", "siid": 2, "piid": 1}
     }
@@ -29,14 +28,14 @@ async def test_lan_manager_coroutine_safety() -> None:
     assert success is False
     # The failed request goes back cleanly, without a 'fut' coroutine object
     client.refresh_prop_failed.assert_called_once_with(
-        "dev1|2|1", {"did": "dev1", "siid": 2, "piid": 1})
+        "dev1|2|1", {"did": "dev1", "siid": 2, "piid": 1}, "lan")
 
 
 @pytest.mark.asyncio
 async def test_cloud_manager_sanitization_and_coroutine_resilience() -> None:
     """Test that MIoTCloudManager sanitizes dirty items without crashing."""
     client = MagicMock()
-    client.miot_network.network_status = True
+    client.refresh_prop_source.return_value = "cloud"
 
     # Simulate refresh_props_list having a contaminated item with extra
     # non-serializable fields
@@ -74,7 +73,7 @@ async def test_cloud_manager_sanitization_and_coroutine_resilience() -> None:
 async def test_cloud_manager_timeout_handling() -> None:
     """Test that MIoTCloudManager re-queues sanitized items on timeout."""
     client = MagicMock()
-    client.miot_network.network_status = True
+    client.refresh_prop_source.return_value = "cloud"
     client.refresh_props_list = {
         "dev1|2|1": {"did": "dev1", "siid": 2, "piid": 1}
     }
@@ -88,15 +87,13 @@ async def test_cloud_manager_timeout_handling() -> None:
     assert client.refresh_props_list["dev1|2|1"] == {
         "did": "dev1", "siid": 2, "piid": 1}
     client.refresh_prop_failed.assert_not_called()
+    client.refresh_cloud_failed.assert_called_once()
 
 
-def _refresh_client() -> MagicMock:
+def _refresh_client(source: str = "cloud") -> MagicMock:
     client = MagicMock()
-    client.miot_lan.init_done = True
-    client.miot_network.network_status = True
-    client.device_list_lan = {"dev1": {"ip": "192.168.1.100"}}
+    client.refresh_prop_source.return_value = source
     client.device_list_gateway = {"dev1": {"group_id": "g1"}}
-    client.prefers_lan.return_value = False
     client.refresh_props_list = {
         "dev1|2|1": {"did": "dev1", "siid": 2, "piid": 1}}
     return client
@@ -106,7 +103,7 @@ def _refresh_client() -> MagicMock:
 @pytest.mark.parametrize("source", ["cloud", "gateway", "lan"])
 async def test_refreshed_values_are_marked_as_polled(source: str) -> None:
     """Entities tell a poll from a device push by this marker."""
-    client = _refresh_client()
+    client = _refresh_client(source)
     if source == "cloud":
         client.miot_http.get_props_async = AsyncMock(return_value=[
             {"did": "dev1", "siid": 2, "piid": 1, "value": 100}])

@@ -1,6 +1,7 @@
 """Batched property refresh through the Xiaomi cloud."""
 import asyncio
 import logging
+import time
 import traceback
 from itertools import islice
 from typing import TYPE_CHECKING, Optional
@@ -23,20 +24,19 @@ class MIoTCloudManager:
         # Properties per device in the request being put together
         self.__device_counts: dict[str, int] = {}
 
+    def props_limit(self, did: str) -> Optional[int]:
+        """How many properties of a device one request may ask for."""
+        device = self.client.device_list.get(did, None) or {}
+        return CLOUD_PROPS_DEVICE_LIMITS.get(device.get('model', None), None)
+
     async def refresh_props(self, patch_len: int = 150) -> bool:
-        if not self.client.miot_network.network_status:
-            return False
-
-        if not self.client.refresh_props_list:
-            return False
-
-        # Properties the cloud did not return before wait for the gateway
-        # or LAN instead of being asked for again
-        missed = self.client.refresh_props_cloud_missed
+        """Read the first queued properties whose turn it is at the cloud.
+        Return whether any of them was read."""
         self.__device_counts = {}
         request_items = dict(islice(
             ((key, val) for key, val in self.client.refresh_props_list.items()
-             if key not in missed and self.__within_device_limit(val)),
+             if self.client.refresh_prop_source(key) == 'cloud'
+             and self.__within_device_limit(val)),
             patch_len))
         for k in request_items:
             del self.client.refresh_props_list[k]
@@ -58,6 +58,7 @@ class MIoTCloudManager:
         if not clean_params:
             return False
 
+        started = time.monotonic()
         try:
             results = await self.client.miot_http.get_props_async(
                 params=clean_params)
@@ -79,7 +80,7 @@ class MIoTCloudManager:
                 if key not in clean_request_list:
                     continue
                 if (result.get('code', 0) != 0 or result['value'] is None) and (
-                        self.__device_limit(result) is not None):
+                        self.props_limit(did) is not None):
                     # The value that comes with an error is not the
                     # device's; ask again
                     continue
@@ -90,24 +91,19 @@ class MIoTCloudManager:
                 delivered = True
             if clean_request_list:
                 # Not returned or returned with an error code: left to the
-                # gateway or LAN when they can read the device. A model with
-                # a request limit fails now and then even within it; the
-                # cloud asks for its properties again, up to the attempt
-                # limit, instead of dropping them after one miss.
+                # gateway or LAN when they can read the device
                 _LOGGER.debug(
                     'refresh props failed, cloud, %s',
                     list(clean_request_list.keys()))
                 for key, params in clean_request_list.items():
-                    self.client.refresh_prop_failed(
-                        key, params,
-                        cloud_miss=self.__device_limit(params) is None)
+                    self.client.refresh_prop_failed(key, params, 'cloud')
             return delivered
         except (TimeoutError, asyncio.TimeoutError, aiohttp.ClientError) as err:
             err_msg = f'{type(err).__name__}: {err}' if str(err) else type(
                 err).__name__
             _LOGGER.warning(
                 'refresh props failed, cloud network/timeout: %s', err_msg)
-            self.__requeue(clean_request_list)
+            self.__requeue(clean_request_list, started)
             return False
         # MIoTHttpError is not a MIoTClientError: without it here, a 401 or
         # 5xx from the cloud fell through to the generic ERROR with a trace
@@ -132,18 +128,14 @@ class MIoTCloudManager:
                     'refresh props error, cloud, %s, %s',
                     err, traceback.format_exc())
             # Add failed request back to the list
-            self.__requeue(clean_request_list)
+            self.__requeue(clean_request_list, started)
             return False
         except Exception as err:  # pylint: disable=broad-exception-caught
             _LOGGER.error(
                 'refresh props error, cloud, %s, %s',
                 err, traceback.format_exc())
-            self.__requeue(clean_request_list)
+            self.__requeue(clean_request_list, started)
             return False
-
-    def __device_limit(self, params: dict) -> Optional[int]:
-        device = self.client.device_list.get(params.get('did'), None) or {}
-        return CLOUD_PROPS_DEVICE_LIMITS.get(device.get('model', None), None)
 
     def __within_device_limit(self, params: dict) -> bool:
         """Count a queued property towards its device's request limit.
@@ -153,17 +145,17 @@ class MIoTCloudManager:
         """
         if not isinstance(params, dict):
             return True
-        limit = self.__device_limit(params)
+        did = params.get('did')
+        limit = self.props_limit(did)
         if limit is None:
             return True
-        did = params.get('did')
         count = self.__device_counts.get(did, 0)
         if count >= limit:
             return False
         self.__device_counts[did] = count + 1
         return True
 
-    def __requeue(self, request_list: dict) -> None:
+    def __requeue(self, request_list: dict, started: float) -> None:
         """The cloud request failed as a whole: queue the properties again.
 
         This does not use up their attempts. The gateway or LAN may still
@@ -171,3 +163,4 @@ class MIoTCloudManager:
         read them the refresh gives up after three idle cycles.
         """
         self.client.refresh_props_list.update(request_list)
+        self.client.refresh_cloud_failed(time.monotonic() - started)
