@@ -308,6 +308,9 @@ class _MipsClient(ABC):
     _mips_state_sub_map_lock: threading.Lock
     _mips_sub_pending_map: dict[str, int]
     _mips_sub_pending_timer: Optional[asyncio.TimerHandle]
+    # Set by deinit. A task that is still renewing the login while its entry
+    # is unloaded must not open a connection that nothing closes
+    _mips_closed: bool = False
 
     def __init__(
             self,
@@ -391,7 +394,7 @@ class _MipsClient(ABC):
     def connect(self, thread_name: Optional[str] = None) -> None:
         """mips connect."""
         # Start mips thread
-        if self._mips_thread:
+        if self._mips_thread or self._mips_closed:
             return
         self._internal_loop = asyncio.new_event_loop()
         self._mips_thread = threading.Thread(target=self.__mips_loop_thread)
@@ -431,6 +434,7 @@ class _MipsClient(ABC):
 
     @final
     def deinit(self) -> None:
+        self._mips_closed = True
         self.disconnect()
 
         self._logger = None
@@ -447,6 +451,7 @@ class _MipsClient(ABC):
 
     @final
     async def deinit_async(self) -> None:
+        self._mips_closed = True
         await self.disconnect_async()
 
         self._logger = None

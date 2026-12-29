@@ -1263,7 +1263,7 @@ class MIoTClient:
             self._refresh_token_timer = None
         self._refresh_token_timer = self._main_loop.call_later(
             delay_sec, lambda: self._create_tracked_task(
-                self.refresh_oauth_info_async()))
+                self.__connect_cloud_async()))
 
     @final
     def __request_refresh_user_cert(self, delay_sec: int) -> None:
@@ -1349,12 +1349,10 @@ class MIoTClient:
     async def __on_network_status_changed(self, status: bool) -> None:
         _LOGGER.info('network status changed, %s', status)
         if status:
-            # Check auth_info
-            if await self.refresh_oauth_info_async():
-                # Connect to mips cloud
-                self._mips_cloud.connect()
-                # Update device list
-                self.__request_refresh_cloud_devices()
+            # After a short outage the old connection may still be closing,
+            # and connect() does nothing until it is closed
+            await self._mips_cloud.disconnect_async()
+            await self.__connect_cloud_async()
             await self.refresh_user_cert_async()
         else:
             self.__request_show_devices_changed_notify(delay_sec=30)
@@ -1364,6 +1362,27 @@ class MIoTClient:
                 self._refresh_cloud_devices_timer = None
             # Disconnect cloud mips
             await self._mips_cloud.disconnect_async()
+
+    @final
+    async def __connect_cloud_async(self) -> None:
+        """Renew the login if it is due, and connect to the cloud.
+
+        The timer of the login runs this too. A login that could not be
+        renewed when the network came up, for example while the router was
+        still starting, was renewed a minute later, but nothing connected to
+        the cloud until the next change of the network.
+        """
+        # Check auth_info
+        if (
+            not await self.refresh_oauth_info_async()
+            or not self._network.network_status
+        ):
+            return
+        # Connect to mips cloud, unless it is connected
+        self._mips_cloud.connect()
+        # Update device list
+        self.__request_refresh_cloud_devices()
+        self.__resume_refresh_props()
 
     @final
     async def __on_mips_service_state_change(
