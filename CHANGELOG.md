@@ -1,5 +1,5 @@
 # CHANGELOG
-## Unreleased
+## v0.5.42 (Mod)
 ### Fixed
 - The humidity range sensor of many Xiaomi air conditioners, such as `xiaomi.airc.r24r00`, shows its value, for example `40-70`. The device specs give this text the unit %, and Home Assistant takes a sensor with a unit for a number, so the sensor stayed Unknown and an error was logged when the value arrived. Text sensors no longer get a unit, whatever the model. Reported in XiaoMi/ha_xiaomi_home#1685.
 

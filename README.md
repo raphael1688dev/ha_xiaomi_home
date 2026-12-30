@@ -178,7 +178,10 @@ Report problems in the [issue tracker](https://github.com/raphael1688dev/ha_xiao
 
 The most recent releases are listed below. Older versions are in the [CHANGELOG](./CHANGELOG.md) and on the [Releases](https://github.com/raphael1688dev/ha_xiaomi_home/releases) page.
 
-### Version 20261229r74 (v0.5.41 Mod) — Latest
+### Version 20261230r75 (v0.5.42 Mod) — Latest
+- **Humidity Range of Xiaomi Air Conditioners**: The humidity range sensor of many models, such as `xiaomi.airc.r24r00`, shows its value, for example `40-70`, instead of staying Unknown.
+
+### Version 20261229r74 (v0.5.41 Mod)
 - **Helpers Survive a Restart**: A History Stats or Statistics helper on a binary sensor of this integration was deleted at every restart of Home Assistant. Please create the ones that were lost again.
 - **Notify Entities Are Back**: Actions that need input values have their Notify entity again without Action Debug Mode.
 - **Values at Start**: With Polling Priority on Local First, or in Pure Local mode, devices that the central hub gateway lists but cannot read get their values from the cloud or over the LAN. When the cloud does not answer, the gateway and LAN take over after one request.
