@@ -217,7 +217,7 @@ LAN control translates MIoT property writes into MIIO commands in Python, but on
 - `miot_device.py` rejects malformed optional services.
 - `light.py` keeps modes and brightness levels in one `_effect_map`, so neither overwrites the other.
 - `fan.py` uses the `_is_turning_on` flag, so concurrent commands do not send power-on twice.
-- `sensor.py` caps dynamic enum options at 64, returns `None` (unavailable) for out-of-range values instead of clamping them, and gives diagnostic sensors unique IDs that include the `entry_id`; they are disabled by default.
+- `sensor.py` gives a text property no unit, even if its spec has one (Home Assistant takes a sensor with a unit for a number and refuses `40-70`), caps dynamic enum options at 64, returns `None` (unavailable) for out-of-range values instead of clamping them, and gives diagnostic sensors unique IDs that include the `entry_id`; they are disabled by default.
 
 ### 4. Data structures
 - **Single-pass initialization**: Platforms that look up a few known properties use `get_prop()`. Platforms that inspect every property (cover, humidifier, media_player, vacuum, water_heater, device_tracker) keep one `for prop in entity_data.props:` dispatch loop in `__init__`: it runs once per entity, and it keeps the last-match semantics for duplicate property names across services, which `get_prop()` (first match) would change.

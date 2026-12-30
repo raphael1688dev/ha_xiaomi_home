@@ -116,6 +116,10 @@ class Sensor(MIoTPropertyEntity, SensorEntity):
         elif spec.value_list:
             self._attr_device_class = SensorDeviceClass.ENUM
             self._attr_options = spec.value_list.descriptions
+        elif spec.format_ == str:
+            # No unit, even if the spec has one: Home Assistant takes a sensor
+            # with a unit for a number and refuses a text such as '40-70'
+            pass
         else:
             if spec.external_unit:
                 self._attr_native_unit_of_measurement = spec.external_unit

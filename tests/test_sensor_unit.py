@@ -44,8 +44,12 @@ def test_default_unit_does_not_depend_on_the_hash_seed() -> None:
     assert len(outputs) == 1
 
 
-def _tvoc_sensor(format_: str, unit: Optional[str], range_: dict) -> Sensor:
-    text = {"description": "TVOC", "description_trans": "TVOC"}
+def _sensor(
+    name: str, format_: str, unit: Optional[str],
+    range_: Optional[dict] = None, value_list: Optional[list] = None
+) -> Sensor:
+    """The sensor of a device whose only property is read-only."""
+    text = {"description": name, "description_trans": name}
     spec = MIoTSpecInstance.load({
         "urn": "urn:miot-spec-v2:device:air-purifier:0000A007:xiaomi-ua3:2",
         "name": "air-purifier", **text,
@@ -54,11 +58,11 @@ def _tvoc_sensor(format_: str, unit: Optional[str], range_: dict) -> Sensor:
             "type": "urn:miot-spec-v2:service:environment:0000780A:"
                     "xiaomi-ua3:1",
             "properties": [{
-                "iid": 9, "name": "tvoc-density", **text,
-                "type": "urn:miot-spec-v2:property:tvoc-density:00000065:"
+                "iid": 9, "name": name, **text,
+                "type": f"urn:miot-spec-v2:property:{name}:00000065:"
                         "xiaomi-ua3:1",
                 "format": format_, "access": ["read", "notify"],
-                "unit": unit, "value_range": range_, "value_list": None,
+                "unit": unit, "value_range": range_, "value_list": value_list,
                 "precision": 0}],
             "events": [], "actions": []}]})
     miot_client = MagicMock()
@@ -72,6 +76,10 @@ def _tvoc_sensor(format_: str, unit: Optional[str], range_: dict) -> Sensor:
     return Sensor(miot_device=device, spec=device.prop_list["sensor"][0])
 
 
+def _tvoc_sensor(format_: str, unit: Optional[str], range_: dict) -> Sensor:
+    return _sensor("tvoc-density", format_, unit, range_)
+
+
 def test_tvoc_without_a_unit_is_in_micrograms() -> None:
     """xiaomi.airp.ua3 reports 21 for 21 ug/m3 and its spec has no unit; in
     mg/m3 it was 1000 times too high (XiaoMi/ha_xiaomi_home#1909)."""
@@ -83,3 +91,26 @@ def test_tvoc_without_a_unit_is_in_micrograms() -> None:
 def test_tvoc_keeps_the_unit_of_its_spec() -> None:
     sensor = _tvoc_sensor("float", "mg/m3", {"min": 0, "max": 1, "step": 0.1})
     assert sensor.native_unit_of_measurement == "mg/m³"
+
+
+def test_text_with_a_unit_shows_its_value() -> None:
+    """The Xiaomi air conditioners report '40-70' as humidity-range, and their
+    specs give this text the unit percentage. Home Assistant takes a sensor
+    with a unit for a number and raised, so the sensor never got a value
+    (XiaoMi/ha_xiaomi_home#1685)."""
+    sensor = _sensor("humidity-range", "string", "percentage")
+    sensor.hass = MagicMock()
+    sensor._value = "40-70"  # pylint: disable=protected-access
+
+    assert sensor.state == "40-70"
+    assert sensor.unit_of_measurement is None
+
+
+def test_number_keeps_the_unit_of_its_spec() -> None:
+    sensor = _sensor("humidity-range", "uint8", "percentage",
+                     {"min": 0, "max": 100, "step": 1})
+    sensor.hass = MagicMock()
+    sensor._value = 55  # pylint: disable=protected-access
+
+    assert sensor.state == 55
+    assert sensor.unit_of_measurement == "%"

@@ -1,4 +1,8 @@
 # CHANGELOG
+## Unreleased
+### Fixed
+- The humidity range sensor of many Xiaomi air conditioners, such as `xiaomi.airc.r24r00`, shows its value, for example `40-70`. The device specs give this text the unit %, and Home Assistant takes a sensor with a unit for a number, so the sensor stayed Unknown and an error was logged when the value arrived. Text sensors no longer get a unit, whatever the model. Reported in XiaoMi/ha_xiaomi_home#1685.
+
 ## v0.5.41 (Mod)
 ### Fixed
 - Restarting Home Assistant no longer deletes helpers that use a binary sensor of this integration. An on/off property can be shown as a binary sensor or as text. At every start the integration removed the form that is not in use, and took the other one with it. The entity came back at once with its ID, name and area, so nothing seemed wrong, but Home Assistant deletes a helper when its source entity is removed: a History Stats or Statistics helper on such a binary sensor was gone after each restart. Please create the helpers that were lost this way again. The feed button of pet feeders was removed and created again in the same way.
