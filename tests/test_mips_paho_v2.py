@@ -124,6 +124,24 @@ def test_broker_disconnects_a_rejected_session(connected) -> None:
     assert mips._mips_reconnect_timer is not None
 
 
+@pytest.mark.parametrize('packet', [
+    bytes([0xE0, 0x00]),
+    # Session taken over, without properties: paho drops the code
+    bytes([0xE0, 0x01, 0x8E]), bytes([0xE0, 0x02, 0x8E, 0x00])])
+def test_broker_disconnects_without_a_readable_reason(
+    connected, packet
+) -> None:
+    mips, mqtt, broker, _ = connected
+    broker.send(packet)
+    mqtt.loop_read()
+
+    assert mips._mqtt_state is False
+    assert mips._mips_failure_reason in (
+        'disconnected by the broker',
+        'Session taken over')  # if a later paho reads the code
+    assert mips._mips_reconnect_timer is not None
+
+
 def test_lost_connection_is_quiet(connected) -> None:
     """paho reports a dropped socket as "Unspecified error" from the
     client side; it is retried with a debug log only."""
@@ -134,7 +152,53 @@ def test_lost_connection_is_quiet(connected) -> None:
     assert mips._mqtt_state is False
     assert _logged(logger, 'debug', 'mips disconnect, Unspecified error')
     assert not _logged(logger, 'info', 'mips disconnect')
-    assert mips._mips_failure_reason is None
+    assert mips._mips_failure_reason == 'connection lost'
+    assert mips._mips_reconnect_timer is not None
+
+
+def _wait_in_vain(mqtt) -> None:
+    """The keepalive time passes without a packet from the broker."""
+    mqtt._last_msg_in -= mqtt.keepalive
+    mqtt._last_msg_out -= mqtt.keepalive
+    mqtt.loop_misc()
+
+
+def test_unanswered_login_is_named_in_the_warning() -> None:
+    """A broker that takes every connection and never answers the login.
+
+    Seen after a restart: the warning came after three tries of 60 s, and
+    it had no reason, because paho has no error to report."""
+    mips, mqtt, broker, logger = _mips_with_paho()
+    _wait_in_vain(mqtt)
+
+    assert mips._mips_failure_reason == 'the broker did not answer the login'
+    assert mips._mips_reconnect_timer is not None
+    mips._mips_failure_since -= mips.MIPS_FAILURE_WARNING_DELAY
+    mips._mips_reconnect_timer = None
+    mips._MipsClient__mips_try_reconnect()
+    msg, *args = logger.warning.call_args.args
+    assert ('remains unavailable (the broker did not answer the login); '
+            'retrying') in msg % tuple(args)
+    broker.close()
+
+
+def test_connection_closed_during_the_login_has_a_reason() -> None:
+    mips, mqtt, broker, _ = _mips_with_paho()
+    broker.close()
+    mqtt.loop_read()
+
+    assert mips._mips_failure_reason == 'connection lost during the login'
+    assert mips._mips_reconnect_timer is not None
+
+
+def test_broker_that_stops_answering_has_a_reason(connected) -> None:
+    mips, mqtt, _, _ = connected
+    _wait_in_vain(mqtt)  # paho sends a ping
+    assert mips._mqtt_state is True
+    _wait_in_vain(mqtt)
+
+    assert mips._mqtt_state is False
+    assert mips._mips_failure_reason == 'the broker stopped answering'
     assert mips._mips_reconnect_timer is not None
 
 
@@ -144,6 +208,7 @@ def test_own_disconnect_is_logged_as_info(connected) -> None:
     mqtt.loop_write()  # paho reports it once the packet is sent
 
     assert mips._mqtt_state is False
+    assert mips._mips_failure_reason is None
     assert _logged(logger, 'info', 'mips disconnect, Normal disconnection')
 
 

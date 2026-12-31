@@ -45,6 +45,8 @@ _LOGGER = logging.getLogger(__name__)
 _PAHO_LOGGER = logging.getLogger('paho.mqtt.client')
 # paho logs these at ERROR whenever a connection is lost
 _MQTT_SOCKET_ERRORS = ('failed to receive on socket: ', 'timeout on socket: ')
+# What paho reports when nothing came from the broker for the keepalive time
+_MQTT_NO_ANSWER = 'Keep alive timeout'
 
 # Reply given to requests still pending when a gateway connection goes away
 _MIPS_DISCONNECTED_REPLY = (
@@ -817,8 +819,24 @@ class _MipsClient(ABC):
         self, client: Client, user_data: Any, flags: DisconnectFlags,
         reason: ReasonCode, props: Optional[Properties]
     ) -> None:
-        if flags.is_disconnect_packet_from_server and reason.is_failure:
-            self._mips_failure_reason = str(reason)
+        if flags.is_disconnect_packet_from_server:
+            # paho 2.1 drops a reason code that comes without properties
+            # and reports a normal disconnection
+            self._mips_failure_reason = (
+                str(reason) if reason.is_failure
+                else 'disconnected by the broker')
+        elif reason.is_failure and self._mips_failure_reason is None:
+            # The connection ended without an error or a word from the
+            # broker. Say so, or the warning of a lasting outage has no
+            # reason at all
+            if str(reason) == _MQTT_NO_ANSWER:
+                self._mips_failure_reason = (
+                    'the broker stopped answering' if self._mqtt_state
+                    else 'the broker did not answer the login')
+            else:
+                self._mips_failure_reason = (
+                    'connection lost' if self._mqtt_state
+                    else 'connection lost during the login')
         if self._mqtt_state:
             # The reason comes from the broker's DISCONNECT packet, or from
             # paho for a loss on the client side ("Unspecified error" for no

@@ -2,6 +2,7 @@
 ## Unreleased
 ### Fixed
 - Home Assistant 2027.1 no longer logs warnings about this integration at every start. That version gives the `ATTR_*` constants of the climate, cover, light and water heater platforms new names, and logs a warning for each use of an old one: 16 lines per start. The old names stop working in Home Assistant 2028.2. The new names already exist in Home Assistant 2026.11, the minimum version, so nothing changes there. Found on Home Assistant 2027.1.0b0.
+- The log warning about a lasting outage of a cloud or gateway connection (`mips connection remains unavailable`) also gives the reason when the other side accepted the connection but did not answer the login, stopped answering, or closed the connection without an error. The entry's diagnostics show the same reason for the cloud (`cloud_mqtt_failure_reason`).
 
 ## v0.5.42 (Mod)
 ### Fixed
