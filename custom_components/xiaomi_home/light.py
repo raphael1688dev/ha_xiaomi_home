@@ -9,12 +9,9 @@ from typing import Any, Optional
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.components.light import (
-    ATTR_BRIGHTNESS,
-    ATTR_COLOR_TEMP_KELVIN,
-    ATTR_RGB_COLOR,
-    ATTR_EFFECT,
     LightEntity,
     LightEntityFeature,
+    LightServiceArgument,
     ColorMode
 )
 from homeassistant.util.color import (
@@ -241,10 +238,10 @@ class Light(MIoTServiceEntity, LightEntity):
             or not any(
                 attr in kwargs
                 for attr in (
-                    ATTR_BRIGHTNESS,
-                    ATTR_COLOR_TEMP_KELVIN,
-                    ATTR_RGB_COLOR,
-                    ATTR_EFFECT,
+                    LightServiceArgument.BRIGHTNESS,
+                    LightServiceArgument.COLOR_TEMP_KELVIN,
+                    LightServiceArgument.RGB_COLOR,
+                    LightServiceArgument.EFFECT,
                 )
             )
         ):
@@ -257,24 +254,27 @@ class Light(MIoTServiceEntity, LightEntity):
         tasks = []
 
         # brightness
-        if ATTR_BRIGHTNESS in kwargs and self._brightness_scale:
+        if (LightServiceArgument.BRIGHTNESS in kwargs
+                and self._brightness_scale):
             brightness = brightness_to_value(
-                self._brightness_scale, kwargs[ATTR_BRIGHTNESS])
+                self._brightness_scale,
+                kwargs[LightServiceArgument.BRIGHTNESS])
             tasks.append(self.set_property_async(
                 prop=self._prop_brightness, value=brightness,
                 write_ha_state=False))
 
         # color-temperature
-        if ATTR_COLOR_TEMP_KELVIN in kwargs and self._prop_color_temp:
+        if (LightServiceArgument.COLOR_TEMP_KELVIN in kwargs
+                and self._prop_color_temp):
             tasks.append(self.set_property_async(
                 prop=self._prop_color_temp,
-                value=kwargs[ATTR_COLOR_TEMP_KELVIN],
+                value=kwargs[LightServiceArgument.COLOR_TEMP_KELVIN],
                 write_ha_state=False))
             self._attr_color_mode = ColorMode.COLOR_TEMP
 
         # rgb color
-        if ATTR_RGB_COLOR in kwargs and self._prop_color:
-            r, g, b = kwargs[ATTR_RGB_COLOR]  # Optimized: Unpack tuple directly
+        if LightServiceArgument.RGB_COLOR in kwargs and self._prop_color:
+            r, g, b = kwargs[LightServiceArgument.RGB_COLOR]
             rgb = (r << 16) | (g << 8) | b
             tasks.append(self.set_property_async(
                 prop=self._prop_color, value=rgb,
@@ -282,8 +282,9 @@ class Light(MIoTServiceEntity, LightEntity):
             self._attr_color_mode = ColorMode.RGB
 
         # effect
-        if ATTR_EFFECT in kwargs and self._effect_map:
-            effect_val = self._effect_map.get(kwargs[ATTR_EFFECT])
+        if LightServiceArgument.EFFECT in kwargs and self._effect_map:
+            effect_val = self._effect_map.get(
+                kwargs[LightServiceArgument.EFFECT])
             if effect_val is not None:
                 prop, val = effect_val
                 tasks.append(self.set_property_async(

@@ -8,9 +8,9 @@ import logging
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.components.cover import (ATTR_POSITION, CoverEntity,
+from homeassistant.components.cover import (CoverDeviceClass, CoverEntity,
                                             CoverEntityFeature,
-                                            CoverDeviceClass)
+                                            CoverServiceArgument)
 
 from .data import XiaomiHomeConfigEntry
 from .miot.miot_spec import MIoTSpecProperty
@@ -209,7 +209,7 @@ class Cover(MIoTServiceEntity, CoverEntity):
 
     async def async_set_cover_position(self, **kwargs) -> None:
         """Set the position of the cover."""
-        pos = kwargs.get(ATTR_POSITION, None)
+        pos = kwargs.get(CoverServiceArgument.POSITION, None)
         if pos is None:
             return None
         current = self.current_cover_position

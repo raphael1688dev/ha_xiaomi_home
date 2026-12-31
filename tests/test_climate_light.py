@@ -8,10 +8,9 @@ import pytest
 from homeassistant.exceptions import HomeAssistantError
 
 from homeassistant.components.climate import (
-    ATTR_HVAC_MODE, ATTR_TEMPERATURE, FAN_OFF, ClimateEntityFeature, HVACMode)
+    FAN_OFF, ClimateEntityFeature, HVACMode)
 from homeassistant.util.unit_system import METRIC_SYSTEM
-from homeassistant.components.light import (
-    ATTR_BRIGHTNESS, ATTR_EFFECT, ColorMode)
+from homeassistant.components.light import ColorMode
 
 from custom_components.xiaomi_home.climate import (
     AirConditioner, FeatureFanMode, FeatureTargetTemperature, PtcBathHeater)
@@ -125,13 +124,13 @@ def _light(is_on: Optional[bool]) -> tuple[Light, list]:
 @pytest.mark.asyncio
 @pytest.mark.parametrize("is_on,kwargs,expected", [
     # Adjusting a light that is on does not send on again
-    (True, {ATTR_BRIGHTNESS: 255}, [("brightness", 100, False)]),
-    (True, {ATTR_EFFECT: "Night"}, [("brightness", 1, False)]),
+    (True, {"brightness": 255}, [("brightness", 100, False)]),
+    (True, {"effect": "Night"}, [("brightness", 1, False)]),
     # A plain turn on is always sent, the cached state may be stale
     (True, {}, [("on", True, False)]),
     (None, {}, [("on", True, False)]),
     # A light that is off is turned on before it is adjusted
-    (False, {ATTR_BRIGHTNESS: 255},
+    (False, {"brightness": 255},
      [("on", True, False), ("brightness", 100, False)]),
 ])
 async def test_light_turn_on_sends_on_only_when_needed(
@@ -175,9 +174,9 @@ async def test_value_list_brightness_is_an_effect_not_a_brightness() -> None:
     assert light.effect == "Brightness: High"
     assert light.state_attributes["effect"] == "Brightness: High"
 
-    await light.async_turn_on(**{ATTR_BRIGHTNESS: 128})
+    await light.async_turn_on(brightness=128)
     assert not sent
-    await light.async_turn_on(**{ATTR_EFFECT: "Brightness: Low"})
+    await light.async_turn_on(effect="Brightness: Low")
     assert sent == [("brightness", 1)]
 
 
@@ -255,7 +254,7 @@ async def test_set_temperature_applies_the_hvac_mode_first() -> None:
         side_effect=lambda mode: calls.append(("hvac_mode", mode)))
 
     await entity.async_set_temperature(
-        **{ATTR_TEMPERATURE: 24, ATTR_HVAC_MODE: HVACMode.COOL})
+        temperature=24, hvac_mode=HVACMode.COOL)
 
     assert calls == [("hvac_mode", HVACMode.COOL)]
     assert sent == [("target-temperature", 24)]

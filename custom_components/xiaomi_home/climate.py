@@ -12,8 +12,8 @@ from homeassistant.const import UnitOfTemperature
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.components.climate import (
     FAN_ON, FAN_OFF, SWING_OFF, SWING_BOTH, SWING_VERTICAL, SWING_HORIZONTAL,
-    ATTR_HVAC_MODE, ATTR_TEMPERATURE, HVACMode, HVACAction, ClimateEntity,
-    ClimateEntityFeature)
+    HVACMode, HVACAction, ClimateEntity, ClimateEntityFeature,
+    ClimateServiceArgument)
 
 from .data import XiaomiHomeConfigEntry
 from .miot.miot_device import MIoTDevice, MIoTServiceEntity, MIoTEntityData
@@ -119,10 +119,11 @@ class FeatureTargetTemperature(MIoTServiceEntity, ClimateEntity):
     async def async_set_temperature(self, **kwargs):
         """Set the target temperature."""
         # climate.set_temperature may carry a mode, which core leaves to us
-        if (hvac_mode := kwargs.get(ATTR_HVAC_MODE)) is not None:
+        hvac_mode = kwargs.get(ClimateServiceArgument.HVAC_MODE)
+        if hvac_mode is not None:
             await self.async_set_hvac_mode(hvac_mode)
-        if ATTR_TEMPERATURE in kwargs:
-            temp = kwargs[ATTR_TEMPERATURE]
+        if ClimateServiceArgument.TEMPERATURE in kwargs:
+            temp = kwargs[ClimateServiceArgument.TEMPERATURE]
             if temp > self._attr_max_temp:
                 temp = self._attr_max_temp
             elif temp < self._attr_min_temp:

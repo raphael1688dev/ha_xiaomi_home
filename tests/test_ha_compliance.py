@@ -1,9 +1,11 @@
 """Unit tests for Home Assistant 2026.10 compliance fixes."""
 # pylint: disable=protected-access
+import ast
 import importlib
 import inspect
 import json
 from functools import partial
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -365,6 +367,36 @@ def test_entity_id_changed_calls_base_class(entity_cls, base_cls) -> None:
             Entity, "async_entity_id_changed", create=True) as base_hook:
         entity.async_entity_id_changed("sensor.old_id")
     base_hook.assert_called_once_with("sensor.old_id")
+
+
+def _home_assistant_imports() -> set[tuple[str, str, str]]:
+    """(file, module, name) of what the integration and its tests import."""
+    return {
+        (path.name, node.module, alias.name)
+        for path in (*Path("custom_components/xiaomi_home").rglob("*.py"),
+                     *Path("tests").glob("*.py"))
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if isinstance(node, ast.ImportFrom)
+        and (node.module or "").startswith("homeassistant")
+        for alias in node.names}
+
+
+def test_no_deprecated_constant_is_imported() -> None:
+    """Each one logs warnings at every start that name this integration.
+
+    Home Assistant 2027.1 deprecates the ATTR_* and SERVICE_* constants of
+    the entity platforms in favour of enums, and removes them in 2028.2.
+    The minimum version does not know that yet, so they are also found by
+    name; other deprecations come from the installed version.
+    """
+    imports = _home_assistant_imports()
+    assert len(imports) > 100
+    deprecated = sorted(
+        f"{file}: {module}.{name}" for file, module, name in imports
+        if (module.startswith("homeassistant.components.")
+            and name.startswith(("ATTR_", "SERVICE_")))
+        or f"_DEPRECATED_{name}" in vars(importlib.import_module(module)))
+    assert not deprecated
 
 
 @pytest.mark.asyncio

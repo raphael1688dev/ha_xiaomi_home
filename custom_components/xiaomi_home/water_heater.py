@@ -9,9 +9,9 @@ from homeassistant.const import UnitOfTemperature
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.components.water_heater import (STATE_ON, STATE_OFF,
-                                                   ATTR_TEMPERATURE,
                                                    WaterHeaterEntity,
-                                                   WaterHeaterEntityFeature)
+                                                   WaterHeaterEntityFeature,
+                                                   WaterHeaterServiceArgument)
 
 from .data import XiaomiHomeConfigEntry
 from .miot.miot_device import MIoTDevice, MIoTEntityData, MIoTServiceEntity
@@ -131,8 +131,9 @@ class WaterHeater(MIoTServiceEntity, WaterHeaterEntity):
 
     async def async_set_temperature(self, **kwargs: Any) -> None:
         """Set the target temperature."""
-        await self.set_property_async(prop=self._prop_target_temp,
-                                      value=kwargs[ATTR_TEMPERATURE])
+        await self.set_property_async(
+            prop=self._prop_target_temp,
+            value=kwargs[WaterHeaterServiceArgument.TEMPERATURE])
 
     async def async_set_operation_mode(self, operation_mode: str) -> None:
         """Set the operation mode of the water heater."""

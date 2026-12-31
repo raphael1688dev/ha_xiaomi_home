@@ -1,4 +1,8 @@
 # CHANGELOG
+## Unreleased
+### Fixed
+- Home Assistant 2027.1 no longer logs warnings about this integration at every start. That version gives the `ATTR_*` constants of the climate, cover, light and water heater platforms new names, and logs a warning for each use of an old one: 16 lines per start. The old names stop working in Home Assistant 2028.2. The new names already exist in Home Assistant 2026.11, the minimum version, so nothing changes there. Found on Home Assistant 2027.1.0b0.
+
 ## v0.5.42 (Mod)
 ### Fixed
 - The humidity range sensor of many Xiaomi air conditioners, such as `xiaomi.airc.r24r00`, shows its value, for example `40-70`. The device specs give this text the unit %, and Home Assistant takes a sensor with a unit for a number, so the sensor stayed Unknown and an error was logged when the value arrived. Text sensors no longer get a unit, whatever the model. Reported in XiaoMi/ha_xiaomi_home#1685.
