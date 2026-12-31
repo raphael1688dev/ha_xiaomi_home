@@ -179,7 +179,11 @@ Report problems in the [issue tracker](https://github.com/raphael1688dev/ha_xiao
 
 The most recent releases are listed below. Older versions are in the [CHANGELOG](./CHANGELOG.md) and on the [Releases](https://github.com/raphael1688dev/ha_xiaomi_home/releases) page.
 
-### Version 20261230r75 (v0.5.42 Mod) — Latest
+### Version 20261231r76 (v0.5.43 Mod) — Latest
+- **No Warnings on Home Assistant 2027.1**: That version, now in beta, logged 16 warnings about this integration at every start, because it replaces the constants that the climate, cover, light and water heater platforms used.
+- **Reason of an Outage**: The log warning about a cloud or gateway connection that stays down also says why when the other side does not answer the login, stops answering, or closes the connection without an error.
+
+### Version 20261230r75 (v0.5.42 Mod)
 - **Humidity Range of Xiaomi Air Conditioners**: The humidity range sensor of many models, such as `xiaomi.airc.r24r00`, shows its value, for example `40-70`, instead of staying Unknown.
 
 ### Version 20261229r74 (v0.5.41 Mod)
